@@ -1,0 +1,15 @@
+{
+  "id": "guangya",
+  "type": "storage",
+  "name": "光鸭云盘",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://www.guangyapan.com/",
+  "permissions": {
+    "network": [
+      "guangyapan.com",
+      "*.guangyapan.com"
+    ]
+  }
+}
