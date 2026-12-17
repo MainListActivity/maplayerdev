@@ -1,0 +1,25 @@
+{
+  "id": "pan123",
+  "type": "storage",
+  "name": "123云盘",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://www.123pan.cn/",
+  "permissions": {
+    "network": [
+      "123pan.cn",
+      "*.123pan.cn",
+      "123pan.com",
+      "*.123pan.com",
+      "123684.com",
+      "*.123684.com",
+      "123865.com",
+      "*.123865.com",
+      "123912.com",
+      "*.123912.com",
+      "123592.com",
+      "*.123592.com"
+    ]
+  }
+}

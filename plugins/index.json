@@ -10,12 +10,14 @@
     "plugins/sources/fishhuajuan",
     "plugins/sources/fishhuban",
     "plugins/sources/fishshayang",
-    "plugins/sources/fishgege"
+    "plugins/sources/fishgege",
+    "plugins/sources/pomo"
   ],
   "storages": [
     "plugins/storages/quark",
     "plugins/storages/direct",
     "plugins/storages/uc",
-    "plugins/storages/xunlei"
+    "plugins/storages/xunlei",
+    "plugins/storages/pan123"
   ]
 }

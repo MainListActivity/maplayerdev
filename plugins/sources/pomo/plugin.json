@@ -1,0 +1,28 @@
+{
+  "id": "pomo",
+  "type": "source",
+  "name": "泡沫4K",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://pomo4k.mom/",
+  "permissions": {
+    "network": [
+      "pomo.mom",
+      "pomo4k.mom",
+      "omo1.cc",
+      "www.omo1.cc",
+      "omo2.cc",
+      "www.omo2.cc",
+      "omo3.cc",
+      "www.omo3.cc"
+    ]
+  },
+  "settings": [
+    {
+      "key": "baseUrl",
+      "label": "站点地址",
+      "placeholder": "https://pomo4k.mom/"
+    }
+  ]
+}
