@@ -1,0 +1,18 @@
+{
+  "id": "yidong",
+  "type": "storage",
+  "name": "移动云盘",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://yun.139.com/",
+  "permissions": {
+    "network": [
+      "yun.139.com",
+      "caiyun.139.com",
+      "share-kd-njs.yun.139.com",
+      "*.yun.139.com",
+      "*.mcloud.139.com"
+    ]
+  }
+}
