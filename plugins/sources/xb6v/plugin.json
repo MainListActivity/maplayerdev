@@ -1,0 +1,15 @@
+{
+  "id": "xb6v",
+  "type": "source",
+  "name": "新版6V电影",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://www.xb6v.com/",
+  "permissions": {
+    "network": [
+      "xb6v.com",
+      "www.xb6v.com"
+    ]
+  }
+}
