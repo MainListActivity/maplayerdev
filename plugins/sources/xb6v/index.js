@@ -142,22 +142,34 @@ function qualityPrefix(text) {
   const first = clean.split(/\s+/)[0] || '';
   return /^([0-9]{3,4}p|4k|8k|hd)/i.test(first) ? first.slice(0, 28) : '';
 }
-function extractLines(doc, base) {
+function appendLine(lines, seen, count, url, storage, context) {
+  if (!storage || seen.has(url)) return;
+  seen.add(url);
+  const quality = qualityPrefix(context);
+  const baseLabel = [quality, STORAGE_NAMES[storage] || `${storage} 线路`].filter(Boolean).join(' ');
+  count[baseLabel] = (count[baseLabel] || 0) + 1;
+  const label = count[baseLabel] > 1 ? `${baseLabel} ${count[baseLabel]}` : baseLabel;
+  lines.push({ label: label.slice(0, 42), shareUrl: url, storage });
+}
+function extractLines(doc, base, html = '') {
   const lines = [];
   const seen = new Set();
   const count = {};
   doc.querySelectorAll('#post_content a[href],.context a[href],table a[href]').forEach((a) => {
     const url = abs(a.getAttribute('href'), base).replace(/&amp;/g, '&');
-    const storage = storageForShare(url);
-    if (!storage || seen.has(url)) return;
-    seen.add(url);
     const block = a.closest('p,td,tr,div');
-    const quality = qualityPrefix(block ? txt(block) : '');
-    const baseLabel = [quality, STORAGE_NAMES[storage] || `${storage} 线路`].filter(Boolean).join(' ');
-    count[baseLabel] = (count[baseLabel] || 0) + 1;
-    const label = count[baseLabel] > 1 ? `${baseLabel} ${count[baseLabel]}` : baseLabel;
-    lines.push({ label: label.slice(0, 42), shareUrl: url, storage });
+    appendLine(lines, seen, count, url, storageForShare(url), block ? txt(block) : '');
   });
+  // Some WebView DOMParser versions drop malformed table rows used by xb6v.
+  // URLs themselves are plain ASCII, so a raw-anchor pass is a safe fallback.
+  if (!lines.length && html) {
+    const anchorRe = /<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi;
+    for (let match; (match = anchorRe.exec(html));) {
+      const url = abs(cleanEntities(match[1]), base).replace(/&amp;/g, '&');
+      const context = html.slice(Math.max(0, match.index - 500), match.index).replace(/<[^>]+>/g, ' ');
+      appendLine(lines, seen, count, url, storageForShare(url), cleanEntities(context));
+    }
+  }
   return lines;
 }
 export async function home() {
@@ -190,8 +202,8 @@ export async function search({ query }) {
 }
 export async function detail({ url }) {
   const target = abs(url, BASE);
-  const { doc } = await fetchDoc(target);
-  const lines = extractLines(doc, target);
+  const { doc, html } = await fetchDoc(target);
+  const lines = extractLines(doc, target, html);
   if (!lines.length) throw pluginError('新版6V详情没有可用网盘链接', 'EMPTY');
   const paragraphs = [...doc.querySelectorAll('#post_content p')];
   const field = (names) => fieldFromParagraphs(paragraphs, names);
