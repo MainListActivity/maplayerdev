@@ -1,0 +1,17 @@
+{
+  "id": "tianyi",
+  "type": "storage",
+  "name": "天翼云盘",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://cloud.189.cn/",
+  "permissions": {
+    "network": [
+      "cloud.189.cn",
+      "api.cloud.189.cn",
+      "open.e.189.cn",
+      "m.cloud.189.cn"
+    ]
+  }
+}
