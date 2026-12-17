@@ -157,11 +157,27 @@ function playableOptions(data) {
     return Number(b.preference_weight || 0) - Number(a.preference_weight || 0);
   });
 }
-export async function resolve({ url, fileId }) {
+async function resolveData(token) {
+  return apiGet(`/v1/playback/resolve/${encodeURIComponent(token)}?view=compact`);
+}
+export async function resolve({ url, fileId, title }) {
   if (!variantIdFromUrl(url || '')) throw pluginError('不是流映剧集资源地址', 'UNSUPPORTED');
-  const token = String(fileId || '').trim();
+  let token = String(fileId || '').trim();
   if (!token) throw pluginError('缺少流映集数 token', 'EPISODE_STALE');
-  const data = await apiGet(`/v1/playback/resolve/${encodeURIComponent(token)}?view=compact`);
+  let data;
+  try {
+    data = await resolveData(token);
+  } catch (firstError) {
+    // Episode tokens are opaque backend identifiers. If the backend rotates
+    // one, refresh the share listing and rebind the episode by title instead
+    // of requiring the host to understand plugin-private token structure.
+    const wanted = String(title || '').trim();
+    const files = (await list({ url })).files;
+    const latest = files.find((file) => file.name === wanted) || files[0];
+    if (!latest || latest.id === token) throw firstError;
+    token = latest.id;
+    data = await resolveData(token);
+  }
   const options = playableOptions(data);
   if (!options.length) throw pluginError('流映播放线路解析失败', 'PLAYABLE_FAILED');
   const variants = options.map((option) => ({

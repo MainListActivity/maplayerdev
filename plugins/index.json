@@ -24,7 +24,7 @@
     "plugins/storages/baidu",
     "plugins/storages/direct",
     "plugins/storages/guangya",
-    "plugins/storages/kanju",
+    "plugins/storages/kanjuapi",
     "plugins/storages/pan115",
     "plugins/storages/pan123",
     "plugins/storages/quark",
