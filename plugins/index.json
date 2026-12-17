@@ -1,7 +1,8 @@
 {
   "sources": [
     "plugins/sources/wogg",
-    "plugins/sources/aipan"
+    "plugins/sources/aipan",
+    "plugins/sources/directdemo"
   ],
   "storages": [
     "plugins/storages/quark",

@@ -1,0 +1,67 @@
+const ROOT = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/';
+const VIDEOS = [
+  {
+    title: 'Big Buck Bunny',
+    file: 'BigBuckBunny.mp4',
+    cover: ROOT + 'images/BigBuckBunny.jpg',
+    intro: 'Blender Foundation 公开测试影片，用于验证直链来源插件与直链存储插件的端到端播放。',
+    year: '2008',
+    tags: ['动画', '短片', '公开测试'],
+  },
+  {
+    title: 'Elephants Dream',
+    file: 'ElephantsDream.mp4',
+    cover: ROOT + 'images/ElephantsDream.jpg',
+    intro: 'Blender Foundation 公开测试影片。',
+    year: '2006',
+    tags: ['动画', '短片', '公开测试'],
+  },
+  {
+    title: 'Sintel',
+    file: 'Sintel.mp4',
+    cover: ROOT + 'images/Sintel.jpg',
+    intro: 'Blender Foundation 公开测试影片。',
+    year: '2010',
+    tags: ['奇幻', '短片', '公开测试'],
+  },
+];
+function item(video) {
+  const url = ROOT + video.file;
+  return { title: video.title, url, cover: video.cover, remark: video.year };
+}
+function shape(items) {
+  return {
+    sections: [{ title: '公开直链影片', items }],
+    categories: [],
+    searchAction: 'directdemo://search',
+    next: '',
+  };
+}
+export async function home() {
+  return shape(VIDEOS.map(item));
+}
+export async function category() {
+  return home();
+}
+export async function search({ query }) {
+  const q = String(query || '').toLowerCase();
+  return shape(VIDEOS.filter((v) => v.title.toLowerCase().includes(q)).map(item));
+}
+export async function detail({ url }) {
+  const video = VIDEOS.find((v) => ROOT + v.file === url);
+  if (!video) {
+    const e = new Error('未知公开直链影片');
+    e.code = 'NOT_FOUND';
+    throw e;
+  }
+  return {
+    title: video.title,
+    cover: video.cover,
+    intro: video.intro,
+    meta: '公开测试 · 直链 MP4',
+    remark: video.year,
+    year: video.year,
+    tags: video.tags,
+    lines: [{ label: '直链 MP4', shareUrl: url, storage: 'direct' }],
+  };
+}
