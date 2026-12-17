@@ -158,7 +158,17 @@ export async function resolve({ url, fileId, title }) {}
   headers: { 'User-Agent': '...', Referer: '...' },
   subtitle: null,
   variants: [
-    { resolution: 'raw', url, headers, sizeBytes: 123 }
+    {
+      resolution: 'raw',
+      url,
+      headers,
+      sizeBytes: 123,
+      // 可选：帮助宿主选择浏览器/播放器可解码的变体
+      container: 'mp4',
+      videoCodec: 'h264',
+      audioCodec: 'aac',
+      browserPlayable: true
+    }
   ],
   selectedVariant: { resolution: 'raw', url, headers }
 }

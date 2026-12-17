@@ -176,7 +176,11 @@ async function walkShare({ share, folderId, path, passCodeToken, captcha, author
   }
   return token;
 }
-async function shareContext(url, authorization = '') {
+const SHARE_CONTEXT_CACHE = new Map();
+async function shareContext(url, authorization = '', { force = false } = {}) {
+  const cacheKey = `${url}|${authorization ? 'auth' : 'anon'}`;
+  const cached = SHARE_CONTEXT_CACHE.get(cacheKey);
+  if (!force && cached && cached.expiresAt > Date.now()) return cached.value;
   const share = parseShare(url);
   const captcha = await captchaToken();
   const files = [];
@@ -192,7 +196,9 @@ async function shareContext(url, authorization = '') {
     depth: 0,
   });
   files.sort((a, b) => a.path.localeCompare(b.path, 'zh-Hans-CN', { numeric: true }));
-  return { share, captcha, files };
+  const value = { share, captcha, files };
+  SHARE_CONTEXT_CACHE.set(cacheKey, { value, expiresAt: Date.now() + 5 * 60 * 1000 });
+  return value;
 }
 async function storedAuth() {
   const raw = await host.storage.get('auth', null);
@@ -242,8 +248,8 @@ async function fileInfo({ share, file, captcha, authorization }) {
 function playableFromInfo(info) {
   if (!info) return { variants: [] };
   const variants = [];
-  const push = (resolution, url) => {
-    if (url && /^https?:\/\//i.test(url) && !variants.some((v) => v.url === url)) variants.push({ resolution, url });
+  const push = (resolution, url, extra = {}) => {
+    if (url && /^https?:\/\//i.test(url) && !variants.some((v) => v.url === url)) variants.push({ resolution, url, ...extra });
   };
   const links = info.links && typeof info.links === 'object' ? info.links : {};
   for (const value of Object.values(links)) {
@@ -252,7 +258,11 @@ function playableFromInfo(info) {
   push('raw', info.web_content_link || '');
   for (const media of info.medias || []) {
     const link = media.link && typeof media.link === 'object' ? media.link.url : media.url;
-    push(media.resolution_name || media.media_name || 'transcode', link || '');
+    push(media.resolution_name || media.media_name || 'transcode', link || '', {
+      container: 'mpegts',
+      videoCodec: 'hevc',
+      browserPlayable: false,
+    });
   }
   return { variants };
 }
