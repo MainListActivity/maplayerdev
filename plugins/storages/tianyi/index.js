@@ -250,7 +250,7 @@ export async function resolve({ url, fileId }) {
   const context = await shareContext(url);
   const file = context.files.find((item) => item.id === String(fileId));
   if (!file) throw pluginError('分享中不存在该文件，请重新列出资源', 'EPISODE_STALE');
-  const auth = await storedAuth(true);
+  const auth = (await storedAuth(false)) || { cookie: '', sessionKey: '' };
   const directUrl = await playbackUrl(context, fileId, auth);
   if (!directUrl) throw pluginError('天翼云盘播放地址解析失败', 'RESOLVE_FAILED');
   const headers = {
