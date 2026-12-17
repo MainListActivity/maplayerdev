@@ -76,8 +76,8 @@ function parseShare(url) {
   try { passCode = new URL(url).searchParams.get('pwd') || ''; } catch (_) {}
   return { shareId: match[1], passCode };
 }
-function captchaSign() {
-  let value = `Xqp0kJBXWhwaTpB61.92.9pan.xunlei.com${DEVICE_ID}${Date.now()}`;
+function captchaSign(timestamp) {
+  let value = `Xqp0kJBXWhwaTpB61.92.9pan.xunlei.com${DEVICE_ID}${timestamp}`;
   for (const salt of CAPTCHA_SALTS) value = md5(value + salt);
   return `1.${value}`;
 }
@@ -97,7 +97,7 @@ async function captchaToken() {
         email: '',
         package_name: 'pan.xunlei.com',
         client_version: '1.92.9',
-        captcha_sign: captchaSign(),
+        captcha_sign: captchaSign(timestamp),
         timestamp,
         user_id: '',
       },
