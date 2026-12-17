@@ -18,6 +18,7 @@
     "plugins/storages/direct",
     "plugins/storages/uc",
     "plugins/storages/xunlei",
-    "plugins/storages/pan123"
+    "plugins/storages/pan123",
+    "plugins/storages/ali"
   ]
 }

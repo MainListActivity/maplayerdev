@@ -1,0 +1,17 @@
+{
+  "id": "ali",
+  "type": "storage",
+  "name": "阿里云盘",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://www.alipan.com/",
+  "permissions": {
+    "network": [
+      "alipan.com",
+      "*.alipan.com",
+      "aliyundrive.com",
+      "*.aliyundrive.com"
+    ]
+  }
+}
