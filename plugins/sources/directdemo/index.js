@@ -1,25 +1,26 @@
-const ROOT = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/';
+const ROOT = 'https://test-videos.co.uk/vids/';
+const SITE = 'https://test-videos.co.uk';
 const VIDEOS = [
   {
     title: 'Big Buck Bunny',
-    file: 'BigBuckBunny.mp4',
-    cover: ROOT + 'images/BigBuckBunny.jpg',
+    file: 'bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_1MB.mp4',
+    cover: SITE + '/user/pages/images/big_buck_bunny.jpg',
     intro: 'Blender Foundation 公开测试影片，用于验证直链来源插件与直链存储插件的端到端播放。',
     year: '2008',
     tags: ['动画', '短片', '公开测试'],
   },
   {
-    title: 'Elephants Dream',
-    file: 'ElephantsDream.mp4',
-    cover: ROOT + 'images/ElephantsDream.jpg',
+    title: 'Jellyfish',
+    file: 'jellyfish/mp4/h264/1080/Jellyfish_1080_10s_1MB.mp4',
+    cover: SITE + '/user/pages/images/jellyfish.jpg',
     intro: 'Blender Foundation 公开测试影片。',
     year: '2006',
     tags: ['动画', '短片', '公开测试'],
   },
   {
     title: 'Sintel',
-    file: 'Sintel.mp4',
-    cover: ROOT + 'images/Sintel.jpg',
+    file: 'sintel/mp4/h264/1080/Sintel_1080_10s_1MB.mp4',
+    cover: SITE + '/user/pages/images/sintel.jpg',
     intro: 'Blender Foundation 公开测试影片。',
     year: '2010',
     tags: ['奇幻', '短片', '公开测试'],

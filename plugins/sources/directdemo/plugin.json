@@ -5,6 +5,6 @@
   "version": "0.1.0",
   "minHostVersion": "1",
   "main": "index.js",
-  "homepage": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/",
-  "permissions": { "network": ["commondatastorage.googleapis.com"] }
+  "homepage": "https://test-videos.co.uk/vids/",
+  "permissions": { "network": ["test-videos.co.uk"] }
 }
