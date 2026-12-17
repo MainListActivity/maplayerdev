@@ -1,0 +1,13 @@
+{
+  "id": "hamsterpan",
+  "type": "source",
+  "name": "仓鼠盘",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://www.hamsterpan.com/",
+  "permissions": { "network": ["hamsterpan.com", "*.hamsterpan.com"] },
+  "settings": [
+    { "key": "baseUrl", "label": "站点地址", "default": "https://www.hamsterpan.com/" }
+  ]
+}

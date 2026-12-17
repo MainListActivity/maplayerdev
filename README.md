@@ -14,6 +14,7 @@
 | `wogg` | source | 玩偶哥哥片源 |
 | `aipan` | source | 爱盼片源 |
 | `kkpans` | source | KK网盘片源 |
+| `hamsterpan` | source | 仓鼠盘片源 |
 | `directdemo` | source | 公开直链端到端验证片源 |
 | `quark` | storage | 夸克网盘分享解析 |
 | `direct` | storage | 直链视频解析 |
