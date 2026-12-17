@@ -1,0 +1,9 @@
+{
+  "id": "direct",
+  "type": "storage",
+  "name": "直链文件",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "permissions": { "network": ["*"] }
+}

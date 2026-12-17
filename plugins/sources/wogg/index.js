@@ -1,0 +1,169 @@
+async function baseUrl() {
+  const configured = await host.setting('baseUrl', 'https://www.wogg.net/');
+  return configured || 'https://www.wogg.net/';
+}
+function abs(url, base) {
+  try { return url ? new URL(url, base).href : ''; } catch (_) { return ''; }
+}
+function txt(el) {
+  return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : '';
+}
+function parseHtml(html) {
+  return new DOMParser().parseFromString(html, 'text/html');
+}
+async function browse(url) {
+  const page = await host.browse({ url, waitMs: 1800 });
+  const title = String(page.title || '');
+  if (/just a moment|performing security verification|security verification|请稍等/i.test(title + '\n' + String(page.html || '').slice(0, 2000))) {
+    const e = new Error('片源站点需要人机验证');
+    e.code = 'CHALLENGE_REQUIRED';
+    throw e;
+  }
+  return { doc: parseHtml(page.html), url: page.url || url, html: page.html };
+}
+function parseListing(doc, base) {
+  const detailRe = /voddetail|\/detail\/|\/vod\/\d|\/movie\/|\/tv\/|\/video\/\d/i;
+  const cardSel = '.module-search-item,.module-card-item,.module-item,.video-card,.public-list-box,.card,li';
+  const headSel = '.module-title,.module-heading-title,.module-heading h2,.title-box h2,h2,h3.title';
+  const sections = new Map();
+  const secOf = (card) => {
+    for (let el = card.parentElement; el && el !== doc.body; el = el.parentElement) {
+      const heads = [...el.querySelectorAll(headSel)].filter((h) => !card.contains(h) && !h.closest(cardSel));
+      if (heads.length) {
+        const t = txt(heads[0]).replace(/更多.*$/, '').trim();
+        if (t && t.length <= 20) return t;
+      }
+    }
+    return '';
+  };
+  doc.querySelectorAll('a[href]').forEach((a) => {
+    const href = abs(a.getAttribute('href'), base);
+    if (!detailRe.test(href)) return;
+    const card = a.closest(cardSel);
+    if (!card) return;
+    const img = card.querySelector('img');
+    const titleEl = card.querySelector('.module-item-title,.module-card-item-title,.video-card-title,.video-info-header h3,.card-title,.title,h3,h4');
+    let title = txt(titleEl) || (a.getAttribute('title') || '').trim() || (img && img.getAttribute('alt') || '').trim() || txt(a);
+    if (!title || title.length > 80) return;
+    const note = card.querySelector('.module-item-note,.module-item-text,.video-card-remarks,.pic-text,.public-list-prb,.note,.remarks');
+    const coverRaw = img ? (img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('src') || '') : '';
+    const cover = abs(coverRaw, base);
+    const sec = secOf(card);
+    if (!sections.has(sec)) sections.set(sec, { title: sec, items: [], seen: new Set() });
+    const s = sections.get(sec);
+    if (s.seen.has(href)) return;
+    s.seen.add(href);
+    s.items.push({ title: title.slice(0, 60), url: href, cover: /^data:/.test(cover) ? '' : cover, remark: txt(note).slice(0, 20) });
+  });
+
+  const catRe = /vodtype|vodshow|\/type\/|\/show\/|\/list\//i;
+  const cats = [];
+  const catSeen = new Set();
+  const navs = doc.querySelectorAll('header a[href],nav a[href],.nav a[href],.navbar a[href],.menu a[href],.header a[href],.module-menu a[href]');
+  const pool = navs.length ? navs : doc.querySelectorAll('a[href]');
+  pool.forEach((a) => {
+    const href = abs(a.getAttribute('href'), base);
+    const name = txt(a);
+    if (!catRe.test(href) || !name || name.length > 6 || /首页|更多/.test(name) || catSeen.has(name)) return;
+    catSeen.add(name);
+    cats.push({ name, url: href });
+  });
+
+  let search = '';
+  const input = doc.querySelector('form input[name="wd"]');
+  if (input) {
+    const f = input.closest('form');
+    search = abs((f && f.getAttribute('action')) || '/index.php/vod/search.html', base);
+  }
+  let next = '';
+  const nextA = [...doc.querySelectorAll('a[href]')].find((a) => a.rel === 'next' || /^下一页$|^下页$|^›$|^>$/.test(txt(a)) || a.classList.contains('page-next'));
+  if (nextA) {
+    const n = abs(nextA.getAttribute('href'), base);
+    if (n && n !== base && !/javascript:/i.test(n)) next = n;
+  }
+  return {
+    sections: [...sections.values()].map((s) => ({ title: s.title, items: s.items.slice(0, 60) })),
+    categories: cats.slice(0, 12),
+    searchAction: search,
+    next,
+  };
+}
+function parseDetail(doc, base) {
+  const sel = 'a[href^="https://pan.quark.cn/s/"],a[href^="http://pan.quark.cn/s/"]';
+  const anchors = [...doc.querySelectorAll(sel)];
+  const tabNames = [...doc.querySelectorAll('.module-tab-item [data-dropdown-value],.downtab-item [data-dropdown-value]')]
+    .map((e) => (e.getAttribute('data-dropdown-value') || '').trim()).filter(Boolean);
+  const generic = /^(打开|下载|播放|复制|复制链接|链接|地址|查看|点击|更多|详情|选集|立即播放|在线播放|资源|网盘)$/;
+  const rows = [...doc.querySelectorAll('.module-row-one')];
+  const seen = new Set();
+  const lines = [];
+  for (const a of anchors) {
+    const shareUrl = abs(a.getAttribute('href'), base);
+    if (!shareUrl || seen.has(shareUrl)) continue;
+    seen.add(shareUrl);
+    let label = (a.textContent || '').trim();
+    if (label.length > 30) label = '';
+    if (!label || generic.test(label)) {
+      const row = a.closest('.module-row-one');
+      const ri = rows.indexOf(row);
+      label = rows.length === tabNames.length && ri >= 0 ? tabNames[ri] : '';
+    }
+    if (!label || generic.test(label)) {
+      const row = a.closest('.module-row-one,.module-row,.scroll-content,li,tr,div');
+      if (row) {
+        const t = row.querySelector('h1,h2,h3,h4,.module-row-title,.title');
+        if (t) label = (t.textContent || '').trim();
+      }
+      if (label.length > 30) label = '';
+    }
+    if (!label || generic.test(label)) label = '线路 ' + (lines.length + 1);
+    lines.push({ label: label.slice(0, 30), shareUrl, storage: 'quark' });
+  }
+  const labelCount = {};
+  const labelSeen = {};
+  for (const l of lines) labelCount[l.label] = (labelCount[l.label] || 0) + 1;
+  for (const l of lines) {
+    if (labelCount[l.label] > 1) {
+      labelSeen[l.label] = (labelSeen[l.label] || 0) + 1;
+      l.label = l.label + ' ' + labelSeen[l.label];
+    }
+  }
+  const titleEl = doc.querySelector('h1,.page-title,.video-title,.module-info-heading h1');
+  const title = (titleEl ? titleEl.textContent : doc.title || '').trim();
+  const img = doc.querySelector('.module-item-pic img,.video-cover img,.detail-pic img,.poster img,img[data-src]');
+  const introEl = doc.querySelector('.module-info-introduction-content,.video-info-content,.detail-content,.desc,.introduction-content');
+  const meta = [...doc.querySelectorAll('.module-info-item,.video-info-aux,.tag-link')]
+    .map((e) => e.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join(' · ');
+  const tags = [...doc.querySelectorAll('.module-info-tag-link a,.video-info-aux a,.tag-link a')]
+    .map((e) => e.textContent.trim()).filter((t) => t && t.length <= 10).slice(0, 8);
+  const year = tags.find((t) => /^(19|20)\d{2}$/.test(t)) || '';
+  const remarkEl = [...doc.querySelectorAll('.module-info-item')].find((e) => /更新|集数|连载|状态|备注/.test(e.textContent));
+  const remark = remarkEl ? remarkEl.textContent.replace(/^[^：:]*[：:]/, '').trim().slice(0, 20) : '';
+  return {
+    year, tags, remark,
+    title: title.slice(0, 80),
+    cover: img ? abs(img.getAttribute('data-src') || img.getAttribute('data-original') || img.getAttribute('src') || '', base) : '',
+    intro: ((introEl ? introEl.textContent : '') || '').trim().slice(0, 500),
+    meta: meta.slice(0, 200),
+    lines,
+  };
+}
+async function listing(url) {
+  const { doc, url: finalUrl } = await browse(url);
+  return parseListing(doc, finalUrl);
+}
+export async function home() {
+  return listing(await baseUrl());
+}
+export async function category({ url }) {
+  return listing(url);
+}
+export async function search({ query }) {
+  const action = abs('/index.php/vod/search.html', await baseUrl());
+  const sep = action.includes('?') ? '&' : '?';
+  return listing(`${action}${sep}wd=${encodeURIComponent(query)}`);
+}
+export async function detail({ url }) {
+  const { doc, url: finalUrl } = await browse(url);
+  return parseDetail(doc, finalUrl);
+}

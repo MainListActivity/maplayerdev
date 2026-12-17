@@ -1,0 +1,13 @@
+{
+  "id": "aipan",
+  "type": "source",
+  "name": "爱盼",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://www.aipan.me/",
+  "permissions": { "network": ["aipan.me", "*.aipan.me", "githublife.com", "*.githublife.com"] },
+  "settings": [
+    { "key": "baseUrl", "label": "站点地址", "default": "https://www.aipan.me/" }
+  ]
+}

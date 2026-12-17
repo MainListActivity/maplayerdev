@@ -1,0 +1,10 @@
+{
+  "sources": [
+    "plugins/sources/wogg",
+    "plugins/sources/aipan"
+  ],
+  "storages": [
+    "plugins/storages/quark",
+    "plugins/storages/direct"
+  ]
+}
