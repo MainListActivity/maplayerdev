@@ -13,8 +13,8 @@ const VIDEOS = [
     title: 'Jellyfish',
     file: 'jellyfish/mp4/h264/1080/Jellyfish_1080_10s_1MB.mp4',
     cover: SITE + '/user/pages/images/jellyfish.jpg',
-    intro: 'Blender Foundation 公开测试影片。',
-    year: '2006',
+    intro: '公开测试视频。',
+    year: '',
     tags: ['动画', '短片', '公开测试'],
   },
   {
