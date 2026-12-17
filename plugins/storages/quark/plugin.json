@@ -2,12 +2,21 @@
   "id": "quark",
   "type": "storage",
   "name": "夸克网盘",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minHostVersion": "1",
   "main": "index.js",
   "homepage": "https://pan.quark.cn/",
-  "permissions": { "network": ["quark.cn", "*.quark.cn"] },
+  "permissions": {
+    "network": [
+      "quark.cn",
+      "*.quark.cn"
+    ]
+  },
   "settings": [
-    { "key": "cookie", "label": "登录 Cookie", "secret": true }
+    {
+      "key": "cookie",
+      "label": "登录 Cookie",
+      "secret": true
+    }
   ]
 }

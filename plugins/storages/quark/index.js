@@ -74,9 +74,14 @@ function headerValue(headers, name) {
   return '';
 }
 function cookieFromSetCookie(headers, name) {
-  const sc = headerValue(headers, 'set-cookie');
-  const m = sc.match(new RegExp('(?:^|,)\\s*' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;,\\s]+)', 'i'));
-  return m ? m[1] : '';
+  for (const cookie of splitSetCookie(headerValue(headers, 'set-cookie'))) {
+    const first = cookie.split(';', 1)[0];
+    const index = first.indexOf('=');
+    if (index > 0 && first.slice(0, index).trim() === name) {
+      return first.slice(index + 1).trim();
+    }
+  }
+  return '';
 }
 function extractShareId(url) {
   try {
@@ -403,8 +408,9 @@ async function exchangeServiceTicket(serviceTicket, initialCookie) {
     }
     lastBody = jsonBody(response);
     const jar = parseCookieString(cookie);
-    if (response.status === 200 && jar.has('__pus') && jar.has('__puus')) {
-      return { cookie, account: lastBody.data || null };
+    const accountOk = lastBody.success === true || (lastBody.data && typeof lastBody.data === 'object');
+    if (response.status === 200 && accountOk && jar.has('__pus')) {
+      return { cookie: await refreshPuus(cookie), account: lastBody.data || null };
     }
     const e = new Error(lastBody.message || `夸克票据兑换失败 (${response.status})`);
     e.code = 'AUTH_EXCHANGE_FAILED';
@@ -474,7 +480,7 @@ export async function list({ url }) {
 }
 
 export async function resolve({ url, fileId }) {
-  const cookie = await authCookie(true);
+  const cookie = await refreshPuus(await authCookie(true));
   const { shareId, stoken, entries } = await shareContext(url);
   const latest = entries.find((e) => e.fid === fileId) || entries.find((e) => !e.isDirectory && e.name === fileId);
   if (!latest) throw err('EPISODE_STALE', '分享中找不到该文件，请重新列出资源');
