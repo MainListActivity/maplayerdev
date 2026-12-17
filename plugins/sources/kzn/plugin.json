@@ -1,0 +1,17 @@
+{
+  "id": "kzn",
+  "type": "source",
+  "name": "指南4K",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://4kzn.com/",
+  "permissions": {
+    "network": [
+      "4kzn.com",
+      "www.4kzn.com",
+      "4kzn.cc",
+      "www.4kzn.cc"
+    ]
+  }
+}
