@@ -15,6 +15,7 @@
   "storages": [
     "plugins/storages/quark",
     "plugins/storages/direct",
-    "plugins/storages/uc"
+    "plugins/storages/uc",
+    "plugins/storages/xunlei"
   ]
 }
