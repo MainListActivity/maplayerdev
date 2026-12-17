@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!--spa-version:1.1.0-->
+<!--spa-version:1.4.0-->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -452,10 +452,23 @@ let SPA_VER;
 api('/api/spa/version').then(d=>{SPA_VER=(d&&d.version)||'';const sv=$('#spaVer');if(sv)sv.textContent=SPA_VER?' v'+SPA_VER:'';}).catch(()=>{});
 function goBack(){if(history.length>1)history.back();else location.hash='#/';}
 
+function progressText(s){
+  const total=+s.episodeTotal||0,n=+s.latestEpisodeNumber||0,label=s.latestEpisodeLabel||'';
+  if(label)return`更新至${label}期`;
+  if(n&&total)return`更新至${n}集/共${total}集`;
+  if(n)return`更新至${n}集`;
+  if(total)return s.updateStatus==='ended'?`全${total}集`:`共${total}集`;
+  return s.updateRemark||s.remark||'';
+}
+function availabilityText(d){
+  const count=+d.availableEpisodeCount||0;
+  return count?`已可播 ${count} 集`:'';
+}
 function card(s,sub){
+  const rm=progressText(s);
   return`<div class="card" data-id="${s.id}">
     <div class="poster" ${s.cover?`style="${coverStyle(s.cover)}"`:''}>${s.cover?'':'暂无海报'}
-      ${s.remark?`<div class="rm">${esc(s.remark)}</div>`:''}</div>
+      ${rm?`<div class="rm">${esc(rm)}</div>`:''}</div>
     <div class="t">${esc(s.title)}</div>${sub?`<div class="s">${esc(sub)}</div>`:''}</div>`;
 }
 function bindCards(root){
@@ -491,18 +504,22 @@ async function viewHome(force){
   }
 }
 function renderHome(){
-  const d=HOME.data,secs=(d.sections||[]).filter(s=>(s.shows||[]).length);
-  if(!secs.length){setStatus('没有抓到片单，请确认 App 首页站点可访问 <button id="rt">重试</button>');$('#rt').onclick=()=>viewHome(true);return;}
-  const heroItems=secs[0].shows.filter(s=>s.cover).slice(0,6);
+  const d=HOME.data,secs=(d.providerSections||d.sections||[]).filter(s=>(s.shows||[]).length);
+  const libSecs=(d.librarySections||[]).filter(s=>(s.shows||[]).length);
+  if(!secs.length&&!libSecs.length){setStatus('没有抓到片单，请确认 App 首页站点可访问 <button id="rt">重试</button>');$('#rt').onclick=()=>viewHome(true);return;}
+  const heroSource=(libSecs[0]||secs[0]);
+  const heroItems=heroSource.shows.filter(s=>s.cover).slice(0,6);
   const h=hist().slice(0,12);
   $('#app').innerHTML=staleBar(d.stale)+
-    (heroItems.length?`<div class="hero"><div class="slides">${heroItems.map(s=>`<div class="slide card" data-id="${s.id}" style="${coverStyle(s.cover)}"><div class="cap"><b>${esc(s.title)}</b><span>${esc(s.remark||'')}</span></div></div>`).join('')}</div>
+    (heroItems.length?`<div class="hero"><div class="slides">${heroItems.map(s=>`<div class="slide card" data-id="${s.id}" style="${coverStyle(s.cover)}"><div class="cap"><b>${esc(s.title)}</b><span>${esc(progressText(s))}</span></div></div>`).join('')}</div>
       <div class="dots">${heroItems.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div></div>`:'')+
     (h.length?`<section class="sec"><h2>继续观看<a href="#/history">全部 ›</a></h2><div class="hs">${h.map(x=>card(x,x.ep?('看到 '+x.ep):'')).join('')}</div></section>`:'')+
+    libSecs.map(s=>`<section class="sec"><h2>${esc(s.title)}</h2><div class="hs">${s.shows.map(x=>card(x)).join('')}</div></section>`).join('')+
     secs.map(s=>{
       const cat=(s.shows.find(x=>x.category)||{}).category;
       const more=cat&&(d.categories||[]).includes(cat)?`<a href="#/cat?name=${encodeURIComponent(cat)}">更多 ›</a>`:'';
-      return`<section class="sec"><h2>${esc(s.title)}${more}</h2><div class="hs">${s.shows.map(x=>card(x)).join('')}</div></section>`;
+      const source=s.providerName?`<span style="margin-left:6px;font-size:11px;color:var(--dim);font-weight:400">${esc(s.providerName)}</span>`:'';
+      return`<section class="sec"><h2>${esc(s.title)}${source}${more}</h2><div class="hs">${s.shows.map(x=>card(x)).join('')}</div></section>`;
     }).join('')+'<div class="more">— 到底了 —</div>';
   bindCards($('#app'));
   bindStale($('#app'),d.stale,()=>viewHome(true));
@@ -583,10 +600,15 @@ async function viewSearch(q){
   recent.unshift(q);localStorage.setItem(LS_SQ,JSON.stringify(recent.slice(0,16)));
   setStatus('搜索中…');
   try{
-    const d=await api('/api/search',{q});
+    const online=qs().get('online')==='1';
+    const d=await api('/api/search',{q,...(online?{online:'1'}:{})});
     if(currentView!=='search')return;
     const shows=d.shows||[];
-    $('#app').innerHTML=staleBar(d.stale)+(shows.length?`<div class="blk"><h3>“${esc(q)}” 的结果<small>${shows.length} 部</small></h3><div class="grid">${shows.map(s=>card(s,s.category||'')).join('')}</div></div>`:`<div class="status">没有找到“${esc(q)}”相关剧集</div>`);
+    const onlineBtn=online?'':`<button class="chipbtn" id="onlineSearch">在线搜索更多</button>`;
+    const errCount=Object.keys(d.providerErrors||{}).length;
+    $('#app').innerHTML=staleBar(d.stale)+(shows.length?`<div class="blk"><h3>“${esc(q)}” 的结果<small>${shows.length} 部${online?' · 含在线结果':' · 本地片库'}</small>${onlineBtn}</h3><div class="grid">${shows.map(s=>card(s,s.category||'')).join('')}</div>${errCount?`<div class="status" style="padding:10px 14px;text-align:left">有 ${errCount} 个片源搜索失败，已显示可用结果</div>`:''}</div>`:`<div class="status">本地片库没有找到“${esc(q)}”相关剧集 ${onlineBtn}</div>`);
+    const os=$('#onlineSearch');
+    if(os)os.onclick=()=>{location.hash='#/search?q='+encodeURIComponent(q)+'&online=1';};
     bindCards($('#app'));
     bindStale($('#app'),d.stale,()=>viewSearch(q));
   }catch(e){if(currentView==='search')handle(e,()=>viewSearch(q),$('#app'));}
@@ -618,6 +640,8 @@ async function viewShow(id){
     const lines=allLines(S.d);
     if(!lines.some(l=>l.id===S.lineId))S.lineId=lines[0]?.id??null;
     renderShow(true);
+    const selected=lines.find(l=>l.id===S.lineId);
+    if(selected&&!selected.listed)listLine(selected.id,true);
     if(S.epId==null)autoPick();
   }catch(e){
     if(gen!==S.gen)return;
@@ -680,7 +704,8 @@ function renderShow(first){
 function renderMeta(){
   const d=S.d,m=$('#meta');if(!m||!d)return;
   const tags=(d.tags||'').split(' / ').filter(Boolean);
-  const sub=[d.remark&&`<span class="hot">${esc(d.remark)}</span>`,d.category&&esc(d.category),d.year&&esc(d.year),...tags.slice(0,3).map(esc)].filter(Boolean);
+  const progress=progressText(d),available=availabilityText(d);
+  const sub=[progress&&`<span class="hot">${esc(progress)}</span>`,available&&esc(available),d.category&&esc(d.category),d.year&&esc(d.year),...tags.slice(0,3).map(esc)].filter(Boolean);
   m.innerHTML=`<h1>${esc(d.title)}</h1><div class="sub">${sub.map(x=>`<span>${x}</span>`).join('')}</div>
     ${d.meta?`<div class="sub" style="margin-top:3px">${esc(d.meta)}</div>`:''}
     ${d.intro?`<div class="intro${S.expand?' open':''}" id="intro">简介：${esc(d.intro)}</div>`:''}
@@ -695,16 +720,22 @@ function renderMeta(){
   $('#dlBtn').onclick=()=>setDl(!S.dl);
   $('#spd').onchange=e=>{S.rate=+e.target.value;const v=$('#v');if(v)v.playbackRate=S.rate;};
 }
+function lineText(l){
+  const parts=[l.label||'线路'];
+  if(l.quality)parts.push(l.quality);
+  if(l.healthStatus==='unhealthy')parts.push('可能失效');
+  return parts.join(' · ');
+}
 function renderLines(){
   const b=$('#linesBlk');if(!b)return;
   const sites=S.d?.sites||[];
   if(!sites.length){b.innerHTML=`<h3>资源</h3><div class="status" style="padding:10px 14px;text-align:left">${S.refreshing?'正在从片源获取线路…':'该剧暂无可用网盘线路'}</div>`;return;}
   b.innerHTML=`<h3>资源<small>${sites.length} 个片源 · ${allLines(S.d).length} 条线路</small></h3>`+
     sites.map(s=>`${sites.length>1?`<div style="padding:0 14px 6px;font-size:12px;color:var(--dim)">${esc(s.name)}</div>`:''}
-      <div class="chips" style="margin-bottom:8px">${s.lines.map(l=>`<button class="chip${l.id===S.lineId?' on':''}" data-l="${l.id}">${esc(l.label||'线路')}${l.listed?`<small>${l.files}</small>`:''}</button>${l.shareUrl?`<a class="chip go" href="${esc(l.shareUrl)}" target="_blank" rel="noopener" title="${esc(l.shareUrl)}">↗</a>`:''}`).join('')}</div>`).join('');
-  // Line selection is local-only — the catalog answers immediately;
-  // an unlisted line's episodes arrive with the next refresh run.
-  b.querySelectorAll('[data-l]').forEach(x=>{x.onclick=()=>{const id=+x.dataset.l;if(id!==S.lineId){S.lineId=id;S.lineErr=null;renderLines();renderEps();renderPlayer();}};});
+      <div class="chips" style="margin-bottom:8px">${s.lines.map(l=>`<button class="chip${l.id===S.lineId?' on':''}" data-l="${l.id}" title="${esc(lineText(l))}">${esc(lineText(l))}${l.listed?`<small>${l.files}</small>`:''}</button>${l.shareUrl?`<a class="chip go" href="${esc(l.shareUrl)}" target="_blank" rel="noopener" title="${esc(l.shareUrl)}">↗</a>`:''}`).join('')}</div>`).join('');
+  // Picking a line is the resource-layer trigger: only that share's file
+  // list is fetched on demand, never the whole catalog.
+  b.querySelectorAll('[data-l]').forEach(x=>{x.onclick=()=>{const id=+x.dataset.l;if(id!==S.lineId){S.lineErr=null;const line=allLines(S.d).find(l=>l.id===id);if(line&&!line.listed)listLine(id,true);else{S.lineId=id;renderLines();renderEps();renderPlayer();}}};});
 }
 function epBtn(e){
   const wide=!/^第\d+集$/.test(e.title);
@@ -720,7 +751,7 @@ function renderEps(){
   else if(S.lineErr&&!on.length)body=`<div class="status err" style="padding:14px">${esc(S.lineErr)} <button id="lRetry">重试</button></div>`;
   else if(!eps.length)body=`<div class="status" style="padding:14px">${S.lineId==null?'暂无选集':'该线路下没有可播放文件'}</div>`;
   else body=`<div class="eprow" id="eprow">${eps.map(epBtn).join('')}</div>`;
-  b.innerHTML=`<h3>选集<small>${S.listing?'更新中… ':''}${eps.length?`共 ${eps.length} 集`:''}${eps.length>12?' <button id="epAll">全部 ›</button>':''}</small></h3>${body}`;
+  b.innerHTML=`<h3>选集<small>${S.listing?'更新中… ':''}${eps.length?`可播 ${eps.length} 集`:''}${eps.length>12?' <button id="epAll">全部 ›</button>':''}</small></h3>${body}`;
   const r=$('#lRetry');if(r)r.onclick=()=>listLine(S.lineId,true);
   const all=$('#epAll');if(all)all.onclick=openEpSheet;
   b.querySelectorAll('[data-e]').forEach(x=>{x.onclick=()=>epTap(+x.dataset.e);});
@@ -730,7 +761,7 @@ function renderEps(){
 function openEpSheet(){
   const eps=S.d?.episodes||[];
   const sh=$('#sheet');
-  sh.innerHTML=`<div class="panel"><h3>选集 · 共 ${eps.length} 集<button id="shX">✕</button></h3><div class="eps">${eps.map(epBtn).join('')}</div></div>`;
+  sh.innerHTML=`<div class="panel"><h3>选集 · 可播 ${eps.length} 集<button id="shX">✕</button></h3><div class="eps">${eps.map(epBtn).join('')}</div></div>`;
   sh.hidden=false;
   sh.onclick=e=>{if(e.target===sh)sh.hidden=true;};
   $('#shX').onclick=()=>{sh.hidden=true;};
