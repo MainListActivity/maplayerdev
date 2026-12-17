@@ -1,25 +1,36 @@
 {
   "sources": [
-    "plugins/sources/wogg",
     "plugins/sources/aipan",
-    "plugins/sources/kkpans",
-    "plugins/sources/hamsterpan",
     "plugins/sources/directdemo",
-    "plugins/sources/fishmuou",
+    "plugins/sources/dyyjv",
     "plugins/sources/fishduoduo",
+    "plugins/sources/fishgege",
     "plugins/sources/fishhuajuan",
     "plugins/sources/fishhuban",
+    "plugins/sources/fishmuou",
     "plugins/sources/fishshayang",
-    "plugins/sources/fishgege",
-    "plugins/sources/pomo"
+    "plugins/sources/hamsterpan",
+    "plugins/sources/kanju",
+    "plugins/sources/kkpans",
+    "plugins/sources/kzn",
+    "plugins/sources/pomo",
+    "plugins/sources/shuangxing",
+    "plugins/sources/wogg",
+    "plugins/sources/xb6v",
+    "plugins/sources/yidong4k"
   ],
   "storages": [
-    "plugins/storages/quark",
+    "plugins/storages/ali",
+    "plugins/storages/baidu",
     "plugins/storages/direct",
+    "plugins/storages/guangya",
+    "plugins/storages/kanju",
+    "plugins/storages/pan115",
+    "plugins/storages/pan123",
+    "plugins/storages/quark",
+    "plugins/storages/tianyi",
     "plugins/storages/uc",
     "plugins/storages/xunlei",
-    "plugins/storages/pan123",
-    "plugins/storages/ali",
-    "plugins/storages/guangya"
+    "plugins/storages/yidong"
   ]
 }

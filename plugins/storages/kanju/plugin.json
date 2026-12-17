@@ -1,0 +1,12 @@
+{
+  "id": "kanjuapi",
+  "type": "storage",
+  "name": "流映看剧解析",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://kanju.ai/",
+  "permissions": {
+    "network": ["kanju.ai"]
+  }
+}
