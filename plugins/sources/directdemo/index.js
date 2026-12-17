@@ -33,7 +33,7 @@ function shape(items) {
   return {
     sections: [{ title: '公开直链影片', items }],
     categories: [],
-    searchAction: 'directdemo://search',
+    searchAction: ROOT,
     next: '',
   };
 }
