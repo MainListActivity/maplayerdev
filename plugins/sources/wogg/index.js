@@ -12,7 +12,13 @@ function parseHtml(html) {
   return new DOMParser().parseFromString(html, 'text/html');
 }
 async function browse(url) {
-  const page = await host.browse({ url, waitMs: 900 });
+  const page = await host.browse({ url, waitMs: 1800 });
+  const title = String(page.title || '');
+  if (/just a moment|performing security verification|security verification|请稍等/i.test(title + '\n' + String(page.html || '').slice(0, 2000))) {
+    const e = new Error('片源站点需要人机验证');
+    e.code = 'CHALLENGE_REQUIRED';
+    throw e;
+  }
   return { doc: parseHtml(page.html), url: page.url || url, html: page.html };
 }
 function parseListing(doc, base) {
