@@ -2,6 +2,7 @@
   "sources": [
     "plugins/sources/wogg",
     "plugins/sources/aipan",
+    "plugins/sources/kkpans",
     "plugins/sources/directdemo"
   ],
   "storages": [
