@@ -1,0 +1,17 @@
+{
+  "id": "baidu",
+  "type": "storage",
+  "name": "百度网盘",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://pan.baidu.com/",
+  "permissions": {
+    "network": [
+      "pan.baidu.com",
+      "passport.baidu.com",
+      "d.pcs.baidu.com",
+      "*.pcs.baidu.com"
+    ]
+  }
+}
