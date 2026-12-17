@@ -155,7 +155,7 @@ export async function list({ url }) {
   return {
     title: context.shareTitle || undefined,
     files: context.files.map((file) => ({
-      fileId: file.fileId,
+      id: file.fileId,
       name: file.name,
       size: file.size,
       path: file.path,
