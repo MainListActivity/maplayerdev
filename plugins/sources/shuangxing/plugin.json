@@ -1,0 +1,15 @@
+{
+  "id": "shuangxing",
+  "type": "source",
+  "name": "双星",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://1.star2.cn/",
+  "permissions": {
+    "network": [
+      "1.star2.cn",
+      "star2.cn"
+    ]
+  }
+}
