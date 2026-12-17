@@ -12,10 +12,30 @@ function txt(el) {
 function parseHtml(html) {
   return new DOMParser().parseFromString(html, 'text/html');
 }
+function isChallengeHtml(title, html) {
+  return /just a moment|performing security verification|security verification|浏览器安全验证|请稍等/i.test(String(title || '') + '\n' + String(html || '').slice(0, 2000));
+}
+async function fetchPage(url) {
+  const response = await host.fetch({
+    url,
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    },
+    followRedirects: true,
+  });
+  const html = response.body || '';
+  if (response.status >= 400) throw new Error(`片源站点响应失败 (${response.status})`);
+  if (!html || html.length < 500 || isChallengeHtml('', html)) throw new Error('片源站点需要浏览器渲染');
+  return { doc: parseHtml(html), url, html };
+}
 async function browse(url) {
+  try {
+    return await fetchPage(url);
+  } catch (_) {}
   const page = await host.browse({ url, waitMs: 1800 });
   const title = String(page.title || '');
-  if (/just a moment|performing security verification|security verification|浏览器安全验证|请稍等/i.test(title + '\n' + String(page.html || '').slice(0, 2000))) {
+  if (isChallengeHtml(title, page.html)) {
     const e = new Error('片源站点需要人机验证');
     e.code = 'CHALLENGE_REQUIRED';
     throw e;
