@@ -1,0 +1,17 @@
+{
+  "id": "pan115",
+  "type": "storage",
+  "name": "115网盘",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://115.com/",
+  "permissions": {
+    "network": [
+      "115.com",
+      "*.115.com",
+      "115cdn.com",
+      "*.115cdn.com"
+    ]
+  }
+}
