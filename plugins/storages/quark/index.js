@@ -293,6 +293,168 @@ async function shareContext(url) {
   return { shareId, stoken, entries };
 }
 
+
+function header(headers, name) {
+  const wanted = String(name).toLowerCase();
+  for (const [key, value] of Object.entries(headers || {})) {
+    if (key.toLowerCase() === wanted) return String(value || '');
+  }
+  return '';
+}
+function splitSetCookie(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.flatMap(splitSetCookie);
+  return String(raw)
+    .split(/,\s*(?=[^;,\s]+=)/g)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+function parseCookieString(cookie) {
+  const jar = new Map();
+  for (const part of String(cookie || '').split(';')) {
+    const index = part.indexOf('=');
+    if (index <= 0) continue;
+    const name = part.slice(0, index).trim();
+    const value = part.slice(index + 1).trim();
+    if (name) jar.set(name, value);
+  }
+  return jar;
+}
+function serializeCookieJar(jar) {
+  return [...jar.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
+}
+function mergeCookies(existing, headers) {
+  const jar = parseCookieString(existing);
+  for (const cookie of splitSetCookie(header(headers, 'set-cookie'))) {
+    const first = cookie.split(';', 1)[0];
+    const index = first.indexOf('=');
+    if (index <= 0) continue;
+    const name = first.slice(0, index).trim();
+    const value = first.slice(index + 1).trim();
+    if (name) jar.set(name, value);
+  }
+  return serializeCookieJar(jar);
+}
+function loginHeaders(cookie) {
+  return {
+    'User-Agent': DESKTOP_UA,
+    Accept: 'application/json, text/plain, */*',
+    Origin: 'https://pan.quark.cn',
+    Referer: 'https://pan.quark.cn/',
+    ...(cookie ? { Cookie: cookie } : {}),
+  };
+}
+function uuid() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+function scanUrl(token) {
+  const params = new URLSearchParams({
+    token,
+    client_id: '532',
+    ssb: 'weblogin',
+    uc_param_str: '',
+    uc_biz_str: 'S:custom|OPT:SAREA@0|OPT:IMMERSIVE@1|OPT:BACK_BTN_STYLE@0',
+  });
+  return `https://su.quark.cn/4_eMHBJ?${params.toString()}`;
+}
+function jsonBody(response) {
+  try { return JSON.parse(response.body || '{}'); } catch (_) { return {}; }
+}
+export async function beginAuth() {
+  const query = new URLSearchParams({ client_id: '532', v: '1.2', request_id: uuid() });
+  const response = await host.fetch({
+    url: `https://uop.quark.cn/cas/ajax/getTokenForQrcodeLogin?${query}`,
+    headers: loginHeaders(''),
+    followRedirects: false,
+  });
+  const body = jsonBody(response);
+  const token = body?.data?.members?.token || '';
+  if (body.status !== 2000000 || !token) {
+    const e = new Error(body.message || '获取夸克扫码令牌失败');
+    e.code = 'AUTH_BEGIN_FAILED';
+    throw e;
+  }
+  const cookie = mergeCookies('', response.headers || {});
+  return {
+    qrUrl: scanUrl(token),
+    state: { token, cookie },
+    expiresIn: 170,
+  };
+}
+async function exchangeServiceTicket(serviceTicket, initialCookie) {
+  let cookie = initialCookie || '';
+  let url = `https://pan.quark.cn/account/info?st=${encodeURIComponent(serviceTicket)}&lw=scan`;
+  let lastBody = {};
+  for (let hop = 0; hop < 8; hop++) {
+    const response = await host.fetch({
+      url,
+      headers: loginHeaders(cookie),
+      followRedirects: false,
+    });
+    cookie = mergeCookies(cookie, response.headers || {});
+    const location = header(response.headers || {}, 'location');
+    if (response.status >= 300 && response.status < 400 && location) {
+      url = new URL(location, url).toString();
+      continue;
+    }
+    lastBody = jsonBody(response);
+    const jar = parseCookieString(cookie);
+    if (response.status === 200 && jar.has('__pus') && jar.has('__puus')) {
+      return { cookie, account: lastBody.data || null };
+    }
+    const e = new Error(lastBody.message || `夸克票据兑换失败 (${response.status})`);
+    e.code = 'AUTH_EXCHANGE_FAILED';
+    throw e;
+  }
+  const e = new Error('夸克票据兑换重定向过多');
+  e.code = 'AUTH_EXCHANGE_REDIRECTS';
+  throw e;
+}
+export async function pollAuth({ state } = {}) {
+  if (!state || !state.token) {
+    const e = new Error('扫码登录状态已失效，请重新生成二维码');
+    e.code = 'AUTH_STATE_INVALID';
+    throw e;
+  }
+  const query = new URLSearchParams({
+    client_id: '532',
+    v: '1.2',
+    token: state.token,
+    request_id: uuid(),
+  });
+  const response = await host.fetch({
+    url: `https://uop.quark.cn/cas/ajax/getServiceTicketByQrcodeToken?${query}`,
+    headers: loginHeaders(state.cookie || ''),
+    followRedirects: false,
+  });
+  const nextCookie = mergeCookies(state.cookie || '', response.headers || {});
+  const nextState = { ...state, cookie: nextCookie };
+  const body = jsonBody(response);
+  if (body.status === 2000000 && body?.data?.members?.service_ticket) {
+    const exchanged = await exchangeServiceTicket(body.data.members.service_ticket, nextCookie);
+    await host.storage.set('cookie', exchanged.cookie);
+    return {
+      status: 'success',
+      state: { token: state.token },
+      account: exchanged.account,
+    };
+  }
+  if (body.status === 50004001) return { status: 'pending', state: nextState };
+  if (body.status === 50004003) return { status: 'scanned', state: nextState };
+  if (body.status === 50004002 || body.status === 50004004) {
+    return { status: 'expired', state: nextState, message: body.message || '二维码已过期' };
+  }
+  return { status: 'error', state: nextState, message: body.message || `扫码登录失败 (${body.status || response.status})` };
+}
+export async function logoutAuth() {
+  await host.storage.remove('cookie');
+  return { ok: true };
+}
+
 export function canHandle({ url }) {
   return /^https?:\/\/(pan\.)?quark\.cn\/s\//i.test(url || '');
 }

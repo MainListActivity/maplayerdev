@@ -66,7 +66,7 @@ plugins/
 
 ```js
 await host.fetch({
-  url, method = 'GET', headers = {}, body
+  url, method = 'GET', headers = {}, body, followRedirects = true
 })
 // -> { status, headers, body }，body 是 UTF-8 文本
 
@@ -165,6 +165,28 @@ export async function resolve({ url, fileId, title }) {}
 ```
 
 播放调用只承诺传入 `url + fileId`；如果 token 会过期，插件应在 `resolve` 内重新 list/刷新，不应要求宿主保存插件私有结构。
+
+
+可选授权导出（需要扫码/登录的存储插件实现）：
+
+```js
+export async function beginAuth() {}
+export async function pollAuth({ state }) {}
+export async function logoutAuth() {}
+```
+
+`beginAuth` 返回 `{ qrUrl, state, expiresIn? }`；`state` 是对宿主不透明的 JSON 对象。宿主展示 `qrUrl` 并周期性调用 `pollAuth({ state })`。`pollAuth` 返回：
+
+```js
+{
+  status: 'pending' | 'scanned' | 'success' | 'expired' | 'error',
+  state,
+  message: '',
+  account: null
+}
+```
+
+授权成功时插件必须自行把后续 `list/resolve` 所需凭据写入 `host.storage`；宿主只负责轮询 UI，不理解第三方账号体系。
 
 ## 错误约定
 
