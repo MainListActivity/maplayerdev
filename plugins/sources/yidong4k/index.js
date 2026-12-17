@@ -47,7 +47,7 @@ function itemOf(raw) {
   if (!id || !title) return null;
   return {
     title: title.slice(0, 80),
-    url: `yidong4k://detail/${id}`,
+    url: `https://vidsite.cloudseekr.com/vid/app/detail/${id}`,
     cover: raw.appCoverUrl || raw.pcCoverUrl || '',
     remark: String(raw.score || raw.updateTime || '').slice(0, 20),
   };
@@ -72,7 +72,7 @@ async function fetchCategory(columnId, page = 1, searchKey = '') {
   };
 }
 function parseDetailUrl(url) {
-  const match = /^yidong4k:\/\/detail\/(\d+)/i.exec(String(url || ''));
+  const match = /\/vid\/app\/detail\/(\d+)/i.exec(String(url || ''));
   return match ? match[1] : '';
 }
 export async function home() {
@@ -85,17 +85,17 @@ export async function home() {
   }
   return {
     sections: sections.filter((section) => section.items.length),
-    categories: CATEGORIES.map((category) => ({ name: category.name, url: `yidong4k://category/${category.id}` })),
+    categories: CATEGORIES.map((category) => ({ name: category.name, url: `https://vidsite.cloudseekr.com/vid/app/category/${category.id}` })),
   };
 }
 export async function category({ url, page = 1 } = {}) {
-  const match = /^yidong4k:\/\/category\/(\d+)/i.exec(String(url || ''));
+  const match = /\/vid\/app\/category\/(\d+)/i.exec(String(url || ''));
   if (!match) throw pluginError('移动4K分类地址无效', 'INVALID_URL');
   const data = await fetchCategory(match[1], page);
   return {
     sections: [{ title: data.title, items: data.items }],
-    categories: CATEGORIES.map((item) => ({ name: item.name, url: `yidong4k://category/${item.id}` })),
-    next: data.page < data.pages ? `yidong4k://category/${match[1]}?page=${data.page + 1}` : '',
+    categories: CATEGORIES.map((item) => ({ name: item.name, url: `https://vidsite.cloudseekr.com/vid/app/category/${item.id}` })),
+    next: data.page < data.pages ? `https://vidsite.cloudseekr.com/vid/app/category/${match[1]}?page=${data.page + 1}` : '',
   };
 }
 export async function search({ query }) {
