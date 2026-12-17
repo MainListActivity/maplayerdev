@@ -1,0 +1,24 @@
+{
+  "id": "fishhuajuan",
+  "type": "source",
+  "name": "花卷4K",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://www.hjzhencai.top",
+  "permissions": {
+    "network": [
+      "hjzhencai.top",
+      "*.hjzhencai.top",
+      "huanjuanwp.shop",
+      "*.huanjuanwp.shop"
+    ]
+  },
+  "settings": [
+    {
+      "key": "baseUrl",
+      "label": "站点地址",
+      "placeholder": "https://www.hjzhencai.top"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "fishduoduo",
+  "type": "source",
+  "name": "多多4K",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://tv.yydsys.top",
+  "permissions": {
+    "network": [
+      "yydsys.top",
+      "*.yydsys.top",
+      "yydsys.cc",
+      "*.yydsys.cc",
+      "214521.xyz",
+      "*.214521.xyz"
+    ]
+  },
+  "settings": [
+    {
+      "key": "baseUrl",
+      "label": "站点地址",
+      "placeholder": "https://tv.yydsys.top"
+    }
+  ]
+}

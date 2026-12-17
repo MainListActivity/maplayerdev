@@ -1,0 +1,15 @@
+{
+  "id": "uc",
+  "type": "storage",
+  "name": "UC网盘",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://drive.uc.cn/",
+  "permissions": {
+    "network": [
+      "uc.cn",
+      "*.uc.cn"
+    ]
+  }
+}

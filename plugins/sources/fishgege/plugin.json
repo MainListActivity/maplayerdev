@@ -1,0 +1,24 @@
+{
+  "id": "fishgege",
+  "type": "source",
+  "name": "八零4K",
+  "version": "0.1.0",
+  "minHostVersion": "1",
+  "main": "index.js",
+  "homepage": "https://woog.nxog.eu.org",
+  "permissions": {
+    "network": [
+      "nxog.eu.org",
+      "*.nxog.eu.org",
+      "430520.xyz",
+      "*.430520.xyz"
+    ]
+  },
+  "settings": [
+    {
+      "key": "baseUrl",
+      "label": "站点地址",
+      "placeholder": "https://woog.nxog.eu.org"
+    }
+  ]
+}

@@ -4,10 +4,17 @@
     "plugins/sources/aipan",
     "plugins/sources/kkpans",
     "plugins/sources/hamsterpan",
-    "plugins/sources/directdemo"
+    "plugins/sources/directdemo",
+    "plugins/sources/fishmuou",
+    "plugins/sources/fishduoduo",
+    "plugins/sources/fishhuajuan",
+    "plugins/sources/fishhuban",
+    "plugins/sources/fishshayang",
+    "plugins/sources/fishgege"
   ],
   "storages": [
     "plugins/storages/quark",
-    "plugins/storages/direct"
+    "plugins/storages/direct",
+    "plugins/storages/uc"
   ]
 }
