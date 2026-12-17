@@ -1,3 +1,26 @@
+# MaPlayer 插件集合
+
+本仓库现在是 MaPlayer 的官方插件集合与 Web SPA 分发仓库。插件协议见 [`docs/PLUGIN_PROTOCOL.md`](docs/PLUGIN_PROTOCOL.md)。
+
+## 插件目录
+
+- [`plugins/sources/`](plugins/sources/)：来源插件，负责整理片库数据（标题、图片、介绍、详情页、资源 URL）。
+- [`plugins/storages/`](plugins/storages/)：存储插件，负责把资源 URL 列成文件 ID，并在播放时把文件 ID 解析成可播放地址。
+
+当前包含：
+
+| 插件 | 类型 | 用途 |
+| --- | --- | --- |
+| `wogg` | source | 玩偶哥哥片源 |
+| `aipan` | source | 爱盼片源 |
+| `directdemo` | source | 公开直链端到端验证片源 |
+| `quark` | storage | 夸克网盘分享解析 |
+| `direct` | storage | 直链视频解析 |
+
+第三方插件作者可 fork 本结构或创建单插件仓库；给公开 GitHub 仓库添加 `maplayer` topic 后即可被客户端发现。客户端默认不内置任何插件。
+
+---
+
 # maplayer
 
 Manage local Codex / Cursor agent sessions from your phone. A single daemon
