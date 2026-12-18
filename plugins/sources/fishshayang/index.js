@@ -274,9 +274,8 @@ export async function category({ url }) {
 }
 export async function search({ query }) {
   return withBaseUrlFallback((base) => {
-    const action = abs('/index.php/vod/search.html', base);
-    const sep = action.includes('?') ? '&' : '?';
-    return listing(`${action}${sep}wd=${encodeURIComponent(query)}`);
+    const action = abs(`/index.php/vod/search/wd/${encodeURIComponent(query)}.html`, base);
+    return listing(action);
   });
 }
 export async function detail({ url }) {
