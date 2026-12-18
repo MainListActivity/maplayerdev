@@ -83,9 +83,12 @@ function parseListing(doc, base) {
   const navs = doc.querySelectorAll('header a[href],nav a[href],.nav a[href],.navbar a[href],.menu a[href],.header a[href],.module-menu a[href]');
   const pool = navs.length ? navs : doc.querySelectorAll('a[href]');
   pool.forEach((a) => {
-    const href = abs(a.getAttribute('href'), base);
+    let href = abs(a.getAttribute('href'), base);
     const name = txt(a);
     if (!catRe.test(href) || !name || name.length > 6 || /首页|更多/.test(name) || catSeen.has(name)) return;
+    // /vod/type/ pages are small curated landings (about sixteen cards) and
+    // their own footer links to /vod/show/ for the complete paginated shelf.
+    href = href.replace(/\/vod\/type\//i, '/vod/show/');
     catSeen.add(name);
     cats.push({ name, url: href });
   });

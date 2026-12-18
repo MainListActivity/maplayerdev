@@ -72,11 +72,16 @@ function parseListing(doc, base, title) {
     });
   });
   const currentPage = Number(/\/page\/(\d+)/.exec(base)?.[1] || 1);
-  const next = items.length >= 20 ? base.replace(/\/page\/\d+/, '') : '';
+  const nextAnchor = [...doc.querySelectorAll('a[href]')].find((a) =>
+    a.classList.contains('page-next') || a.rel === 'next' || /^下一页/.test(txt(a))
+  );
+  const explicitNext = nextAnchor ? abs(nextAnchor.getAttribute('href'), base) : '';
+  const stem = base.replace(/\/page\/\d+/, '');
+  const next = explicitNext || (items.length >= 20 ? `${stem}/page/${currentPage + 1}` : '');
   return {
     sections: [{ title, items }],
     categories: CATEGORIES,
-    next: next ? `${next}/page/${currentPage + 1}` : '',
+    next,
   };
 }
 function metaText(text, pattern) {

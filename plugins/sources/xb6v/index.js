@@ -104,6 +104,17 @@ function parseListing(doc, base, title) {
       remark: txt(cat).slice(0, 30),
     });
   }
+  // qian50m.html is a plain tabbed <ul><li><a> list rather than the
+  // thumbnail card markup used by category pages.
+  if (!items.length) {
+    doc.querySelectorAll('#tab-content li a[href],.widget li a[href]').forEach((a) => {
+      const url = abs(a.getAttribute('href'), base);
+      const name = txt(a);
+      if (!detailUrl(url) || !name || name.length > 90 || seen.has(url)) return;
+      seen.add(url);
+      items.push({ title: name.slice(0, 80), url, cover: '', remark: '' });
+    });
+  }
   let next = '';
   if (!/qian50m\.html/.test(base)) {
     const links = [...doc.querySelectorAll('.pagination a[href],.wp-pagenavi a[href],.pagenavi a[href]')];
