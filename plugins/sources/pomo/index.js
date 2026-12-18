@@ -60,31 +60,63 @@ async function withUrlFallback(url, run) {
     const mirrored = mirrorUrl(url, base);
     if (!candidates.includes(mirrored)) candidates.push(mirrored);
   }
-  let lastError;
-  for (const candidate of candidates) {
-    try { return await run(candidate); } catch (e) {
-      if (e && e.code === 'CHALLENGE_REQUIRED') throw e;
-      lastError = e;
+  if (candidates.length === 1) return run(candidates[0]);
+  // Dead domains often drop packets instead of resetting quickly. Race the
+  // mirrors so one silent candidate cannot consume the host's whole detail
+  // timeout before a live mirror is even tried.
+  return new Promise((resolve, reject) => {
+    let remaining = candidates.length;
+    let settled = false;
+    let lastError;
+    let challenge;
+    for (const candidate of candidates) {
+      Promise.resolve().then(() => run(candidate)).then((result) => {
+        if (!settled) {
+          settled = true;
+          resolve(result);
+        }
+      }).catch((e) => {
+        if (e && e.code === 'CHALLENGE_REQUIRED') challenge = challenge || e;
+        else lastError = e;
+        remaining--;
+        if (!settled && remaining === 0) {
+          settled = true;
+          reject(challenge || lastError || new Error('片源站点不可达'));
+        }
+      });
     }
-  }
-  throw lastError || new Error('片源站点不可达');
+  });
 }
 async function withBaseUrlFallback(run) {
-  let lastError;
-  for (const base of await baseUrlCandidates()) {
-    try {
-      const result = await run(base);
-      await host.storage.set('activeBaseUrl', base);
-      return result;
-    } catch (e) {
-      if (e && e.code === 'CHALLENGE_REQUIRED') {
-        await host.storage.set('activeBaseUrl', base);
-        throw e;
-      }
-      lastError = e;
-    }
+  const candidates = await baseUrlCandidates();
+  if (candidates.length === 1) {
+    const result = await run(candidates[0]);
+    await host.storage.set('activeBaseUrl', candidates[0]);
+    return result;
   }
-  throw lastError || new Error('片源站点不可达');
+  return new Promise((resolve, reject) => {
+    let remaining = candidates.length;
+    let settled = false;
+    let lastError;
+    let challenge;
+    for (const base of candidates) {
+      Promise.resolve().then(() => run(base)).then((result) => {
+        if (!settled) {
+          settled = true;
+          host.storage.set('activeBaseUrl', base).catch(() => {});
+          resolve(result);
+        }
+      }).catch((e) => {
+        if (e && e.code === 'CHALLENGE_REQUIRED') challenge = challenge || e;
+        else lastError = e;
+        remaining--;
+        if (!settled && remaining === 0) {
+          settled = true;
+          reject(challenge || lastError || new Error('片源站点不可达'));
+        }
+      });
+    }
+  });
 }
 function isChallengeHtml(title, html) {
   return /just a moment|performing security verification|security verification|浏览器安全验证|请稍等/i.test(String(title || '') + '\n' + String(html || '').slice(0, 2000));

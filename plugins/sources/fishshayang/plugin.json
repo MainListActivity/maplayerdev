@@ -2,7 +2,7 @@
   "id": "fishshayang",
   "type": "source",
   "name": "傻样4K",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "minHostVersion": "1",
   "main": "index.js",
   "homepage": "http://xsayang.fun",
