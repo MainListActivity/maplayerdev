@@ -374,8 +374,12 @@ async function shareContext(url) {
   const auth = await storedCookie(false);
 
   let primaryError = null;
+  let verifiedRandsk = '';
+  let verifiedShareCookie = '';
   try {
     const verified = await verifyShare(share);
+    verifiedRandsk = verified.randsk;
+    verifiedShareCookie = verified.shareCookie;
     const context = {
       share,
       authCookie: auth,
@@ -404,12 +408,12 @@ async function shareContext(url) {
     const context = {
       share,
       authCookie: auth,
-      shareCookie: opened.cookie,
-      randsk: '',
-      cookie: opened.cookie,
+      shareCookie: mergeCookies(verifiedShareCookie, opened.cookie),
+      randsk: verifiedRandsk,
+      cookie: mergeCookies(verifiedShareCookie, opened.cookie),
       shareid: '',
       uk: '',
-      seckey: '',
+      seckey: verifiedRandsk,
       files: [],
     };
     const root = await wxlist(share, context, { pwd: share.pwd, root: '1', shorturl: share.shorturl });
