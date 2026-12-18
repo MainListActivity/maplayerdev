@@ -2,6 +2,7 @@ const DEFAULT_BASE_URL = 'http://xhban.xyz';
 const MIRROR_BASE_URLS = [
   "http://xhban.xyz",
   "http://xhban.xyz:20720",
+  "http://121.205.88.174:16969",
   "http://38.76.197.172:16969",
   "http://154.222.27.33:20720",
   "http://103.45.162.207:20720",
