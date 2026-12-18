@@ -274,16 +274,23 @@ function parseJsonp(text) {
 }
 export async function beginAuth() {
   const now = Date.now();
-  const query = new URLSearchParams({
-    lp: 'pc', qrloginfrom: 'pc', gid: guid(), apiver: 'v3', tt: String(now), tpl: 'netdisk', _: String(now),
-  });
+  // Mirror the working 摸鱼/Baidu flow exactly: the QR content is the full
+  // wappass login URL, not merely a bare sign parameter.
+  const query = new URLSearchParams({ lp: 'pc', _: String(now) });
   const response = await fetchJson(`https://passport.baidu.com/v2/api/getqrcode?${query}`, {
-    headers: { 'User-Agent': WEB_UA, Referer: 'https://pan.baidu.com/' },
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Linux; Android 12; SM-X800) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/101.0.4951.40 Safari/537.36',
+      Accept: 'application/json, text/plain, */*',
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Origin: 'https://pan.baidu.com',
+      Referer: 'https://pan.baidu.com/',
+    },
   });
   const json = response.json || {};
   if (json.errno !== 0 || !json.sign || !json.imgurl) throw pluginError('百度二维码获取失败', 'AUTH_BEGIN_FAILED');
-  const qrUrl = `https://wappass.baidu.com/wp/?qrlogin=&sign=${encodeURIComponent(json.sign)}`;
-  return { qrUrl, state: { sign: json.sign, gid: query.get('gid') }, expiresIn: 120 };
+  const sign = encodeURIComponent(json.sign);
+  const qrUrl = `https://wappass.baidu.com/wp/?qrlogin&t=${now}&error=0&sign=${sign}&cmd=login&lp=pc&tpl=netdisk&uaonly=&client_id=&adapter=3&client=&qrloginfrom=pc&wechat=0&traceid=`;
+  return { qrUrl, state: { sign: json.sign }, expiresIn: 120 };
 }
 export async function pollAuth({ state } = {}) {
   if (!state?.sign) return { status: 'error', state, message: '授权状态无效' };
@@ -291,7 +298,6 @@ export async function pollAuth({ state } = {}) {
   const query = new URLSearchParams({
     channel_id: state.sign,
     tpl: 'netdisk',
-    gid: state.gid || guid(),
     callback: '',
     apiver: 'v3',
     tt: String(now),
@@ -300,21 +306,43 @@ export async function pollAuth({ state } = {}) {
   let json;
   try {
     const response = await fetchRaw(`https://passport.baidu.com/channel/unicast?${query}`, {
-      headers: { 'User-Agent': WEB_UA, Referer: 'https://passport.baidu.com/' },
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 12; SM-X800) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/101.0.4951.40 Safari/537.36',
+        Accept: 'application/json, text/plain, */*',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Origin: 'https://pan.baidu.com',
+        Referer: 'https://pan.baidu.com/',
+      },
     });
     json = parseJsonp(response.body);
   } catch (_) {
     return { status: 'pending', state };
   }
-  if (Number(json.errno) !== 0) {
-    if (Number(json.errno) === 1) return { status: 'pending', state };
-    return { status: 'pending', state };
-  }
+  if (Number(json.errno) !== 0) return { status: 'pending', state };
   let channel = {};
   try { channel = JSON.parse(json.channel_v || '{}'); } catch (_) {}
   if (!channel.v) return { status: Number(channel.status) > 0 ? 'scanned' : 'pending', state };
-  const login = await fetchRaw(`https://passport.baidu.com/v3/login/main/qrbdusslogin?v=${encodeURIComponent(channel.v)}&bduss=${encodeURIComponent(channel.v)}`, {
-    headers: { 'User-Agent': WEB_UA, Referer: 'https://passport.baidu.com/' },
+  const loginTime = Date.now();
+  const loginQuery = new URLSearchParams({
+    v: String(loginTime),
+    bduss: String(channel.v),
+    u: '',
+    loginVersion: 'v4',
+    qrcode: '1',
+    tpl: 'netdisk',
+    apiver: 'v3',
+    tt: String(loginTime),
+    traceid: '',
+    callback: 'bd__cbs__cupstt',
+  });
+  const login = await fetchRaw(`https://passport.baidu.com/v3/login/main/qrbdusslogin?${loginQuery}`, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Linux; Android 12; SM-X800) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/101.0.4951.40 Safari/537.36',
+      Accept: 'application/json, text/plain, */*',
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Origin: 'https://pan.baidu.com',
+      Referer: 'https://pan.baidu.com/',
+    },
     followRedirects: false,
   });
   const cookie = mergeCookies('', login.headers || {});
