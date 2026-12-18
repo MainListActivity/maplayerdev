@@ -20,6 +20,33 @@ async function baseUrlCandidates() {
 async function baseUrl() {
   return (await baseUrlCandidates())[0] || normalizeBaseUrl(DEFAULT_BASE_URL);
 }
+function mirrorUrl(url, base) {
+  try {
+    const source = new URL(url);
+    const mirror = new URL(base);
+    if (source.origin === mirror.origin) return source.href;
+    source.protocol = mirror.protocol;
+    source.host = mirror.host;
+    return source.href;
+  } catch (_) {
+    return url;
+  }
+}
+async function withUrlFallback(url, run) {
+  const candidates = [url];
+  for (const base of await baseUrlCandidates()) {
+    const mirrored = mirrorUrl(url, base);
+    if (!candidates.includes(mirrored)) candidates.push(mirrored);
+  }
+  let lastError;
+  for (const candidate of candidates) {
+    try { return await run(candidate); } catch (e) {
+      if (e && e.code === 'CHALLENGE_REQUIRED') throw e;
+      lastError = e;
+    }
+  }
+  throw lastError || new Error('片源站点不可达');
+}
 async function withBaseUrlFallback(run) {
   let lastError;
   for (const base of await baseUrlCandidates()) {
@@ -243,7 +270,7 @@ export async function home() {
   return withBaseUrlFallback((base) => listing(base));
 }
 export async function category({ url }) {
-  return listing(url);
+  return withUrlFallback(url, (candidate) => listing(candidate));
 }
 export async function search({ query }) {
   return withBaseUrlFallback((base) => {
@@ -253,6 +280,8 @@ export async function search({ query }) {
   });
 }
 export async function detail({ url }) {
-  const { doc, url: finalUrl } = await browse(url);
-  return parseDetail(doc, finalUrl);
+  return withUrlFallback(url, async (candidate) => {
+    const { doc, url: finalUrl } = await browse(candidate);
+    return parseDetail(doc, finalUrl);
+  });
 }

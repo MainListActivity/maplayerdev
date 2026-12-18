@@ -42,6 +42,33 @@ async function baseUrlCandidates() {
 async function baseUrl() {
   return (await baseUrlCandidates())[0] || normalizeBaseUrl(DEFAULT_BASE_URL);
 }
+function mirrorUrl(url, base) {
+  try {
+    const source = new URL(url);
+    const mirror = new URL(base);
+    if (source.origin === mirror.origin) return source.href;
+    source.protocol = mirror.protocol;
+    source.host = mirror.host;
+    return source.href;
+  } catch (_) {
+    return url;
+  }
+}
+async function withUrlFallback(url, run) {
+  const candidates = [url];
+  for (const base of await baseUrlCandidates()) {
+    const mirrored = mirrorUrl(url, base);
+    if (!candidates.includes(mirrored)) candidates.push(mirrored);
+  }
+  let lastError;
+  for (const candidate of candidates) {
+    try { return await run(candidate); } catch (e) {
+      if (e && e.code === 'CHALLENGE_REQUIRED') throw e;
+      lastError = e;
+    }
+  }
+  throw lastError || new Error('片源站点不可达');
+}
 async function withBaseUrlFallback(run) {
   let lastError;
   for (const base of await baseUrlCandidates()) {
@@ -158,7 +185,7 @@ export async function home() {
   return withBaseUrlFallback((base) => listing(base, '最新收录'));
 }
 export async function category({ url }) {
-  return listing(url, '分类');
+  return withUrlFallback(url, (candidate) => listing(candidate, '分类'));
 }
 export async function search({ query }) {
   return withBaseUrlFallback((base) => {
@@ -166,7 +193,7 @@ export async function search({ query }) {
     return listing(`${base}${sep}keyword=${encodeURIComponent(query)}`, '搜索');
   });
 }
-export async function detail({ url }) {
+async function loadDetail(url) {
   const { doc, url: finalUrl, html } = await browse(url);
   const title = txt(doc.querySelector('h2.x-dbjs-title')) || String(doc.title || '').trim();
   const img = doc.querySelector('.x-dbjs-poster img');
@@ -189,4 +216,7 @@ export async function detail({ url }) {
     remark,
     lines,
   };
+}
+export async function detail({ url }) {
+  return withUrlFallback(url, loadDetail);
 }
