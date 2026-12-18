@@ -616,7 +616,10 @@ export async function beginAuth() {
   const json = response.json || {};
   if (json.errno !== 0 || !json.sign || !json.imgurl) throw pluginError('百度二维码获取失败', 'AUTH_BEGIN_FAILED');
   const sign = encodeURIComponent(json.sign);
-  const qrUrl = `https://wappass.baidu.com/wp/?qrlogin&t=${now}&error=0&sign=${sign}&cmd=login&lp=pc&tpl=netdisk&uaonly=&client_id=&adapter=3&client=&qrloginfrom=pc&wechat=0&traceid=`;
+  // The official imgurl QR encodes this compact form with a seconds-level
+  // timestamp. Reproducing the image payload exactly matters: some Baidu app
+  // versions reject hand-built wappass URLs with extra/stale parameters.
+  const qrUrl = `https://wappass.baidu.com/wp/?qrlogin&t=${Math.floor(now / 1000)}&error=0&sign=${sign}&cmd=login&lp=pc&adapter=3`;
   return { qrUrl, state: { sign: json.sign }, expiresIn: 120 };
 }
 export async function pollAuth({ state } = {}) {
