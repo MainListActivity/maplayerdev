@@ -2,7 +2,7 @@
   "id": "pomo",
   "type": "source",
   "name": "泡沫4K",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minHostVersion": "1",
   "main": "index.js",
   "homepage": "https://pomo4k.mom/",

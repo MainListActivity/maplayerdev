@@ -2,7 +2,7 @@
   "id": "fishmuou",
   "type": "source",
   "name": "木偶4K",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "minHostVersion": "1",
   "main": "index.js",
   "homepage": "https://www.muoua.top",
@@ -13,7 +13,11 @@
       "333291.xyz",
       "*.333291.xyz",
       "666291.xyz",
-      "*.666291.xyz"
+      "*.666291.xyz",
+      "muou.site",
+      "*.muou.site",
+      "muou.asia",
+      "*.muou.asia"
     ]
   },
   "settings": [

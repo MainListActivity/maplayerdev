@@ -1,7 +1,41 @@
 const DEFAULT_BASE_URL = 'http://xsayang.fun';
+const MIRROR_BASE_URLS = [
+  "http://xsayang.fun",
+  "http://38.76.197.172:12521",
+];
+function normalizeBaseUrl(url) {
+  return String(url || '').replace(/\/+$/, '');
+}
+async function baseUrlCandidates() {
+  const configured = normalizeBaseUrl(await host.setting('baseUrl', ''));
+  if (configured && configured !== normalizeBaseUrl(DEFAULT_BASE_URL)) return [configured];
+  const cached = normalizeBaseUrl(await host.storage.get('activeBaseUrl', ''));
+  const out = [];
+  for (const candidate of [cached, configured, ...MIRROR_BASE_URLS]) {
+    const normalized = normalizeBaseUrl(candidate);
+    if (normalized && !out.includes(normalized)) out.push(normalized);
+  }
+  return out;
+}
 async function baseUrl() {
-  const configured = await host.setting('baseUrl', DEFAULT_BASE_URL);
-  return configured || DEFAULT_BASE_URL;
+  return (await baseUrlCandidates())[0] || normalizeBaseUrl(DEFAULT_BASE_URL);
+}
+async function withBaseUrlFallback(run) {
+  let lastError;
+  for (const base of await baseUrlCandidates()) {
+    try {
+      const result = await run(base);
+      await host.storage.set('activeBaseUrl', base);
+      return result;
+    } catch (e) {
+      if (e && e.code === 'CHALLENGE_REQUIRED') {
+        await host.storage.set('activeBaseUrl', base);
+        throw e;
+      }
+      lastError = e;
+    }
+  }
+  throw lastError || new Error('片源站点不可达');
 }
 function abs(url, base) {
   try { return url ? new URL(url, base).href : ''; } catch (_) { return ''; }
@@ -206,15 +240,17 @@ async function listing(url) {
   return parseListing(doc, finalUrl);
 }
 export async function home() {
-  return listing(await baseUrl());
+  return withBaseUrlFallback((base) => listing(base));
 }
 export async function category({ url }) {
   return listing(url);
 }
 export async function search({ query }) {
-  const action = abs('/index.php/vod/search.html', await baseUrl());
-  const sep = action.includes('?') ? '&' : '?';
-  return listing(`${action}${sep}wd=${encodeURIComponent(query)}`);
+  return withBaseUrlFallback((base) => {
+    const action = abs('/index.php/vod/search.html', base);
+    const sep = action.includes('?') ? '&' : '?';
+    return listing(`${action}${sep}wd=${encodeURIComponent(query)}`);
+  });
 }
 export async function detail({ url }) {
   const { doc, url: finalUrl } = await browse(url);

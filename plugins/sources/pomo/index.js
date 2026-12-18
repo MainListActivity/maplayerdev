@@ -17,8 +17,47 @@ function txt(el) {
 function parseHtml(html) {
   return new DOMParser().parseFromString(html, 'text/html');
 }
+const MIRROR_BASE_URLS = [
+  DEFAULT_BASE_URL,
+  'https://pomo.mom/',
+  'https://www.omo1.cc/',
+  'https://www.omo2.cc/',
+  'https://www.omo3.cc/',
+];
+function normalizeBaseUrl(url) {
+  const trimmed = String(url || '').replace(/\/+$/, '');
+  return trimmed ? trimmed + '/' : '';
+}
+async function baseUrlCandidates() {
+  const configured = normalizeBaseUrl(await host.setting('baseUrl', DEFAULT_BASE_URL));
+  if (configured && configured !== normalizeBaseUrl(DEFAULT_BASE_URL)) return [configured];
+  const cached = normalizeBaseUrl(await host.storage.get('activeBaseUrl', ''));
+  const out = [];
+  for (const candidate of [cached, configured, ...MIRROR_BASE_URLS]) {
+    const normalized = normalizeBaseUrl(candidate);
+    if (normalized && !out.includes(normalized)) out.push(normalized);
+  }
+  return out;
+}
 async function baseUrl() {
-  return (await host.setting('baseUrl', DEFAULT_BASE_URL)) || DEFAULT_BASE_URL;
+  return (await baseUrlCandidates())[0] || normalizeBaseUrl(DEFAULT_BASE_URL);
+}
+async function withBaseUrlFallback(run) {
+  let lastError;
+  for (const base of await baseUrlCandidates()) {
+    try {
+      const result = await run(base);
+      await host.storage.set('activeBaseUrl', base);
+      return result;
+    } catch (e) {
+      if (e && e.code === 'CHALLENGE_REQUIRED') {
+        await host.storage.set('activeBaseUrl', base);
+        throw e;
+      }
+      lastError = e;
+    }
+  }
+  throw lastError || new Error('片源站点不可达');
 }
 function isChallengeHtml(title, html) {
   return /just a moment|performing security verification|security verification|浏览器安全验证|请稍等/i.test(String(title || '') + '\n' + String(html || '').slice(0, 2000));
@@ -91,6 +130,20 @@ function shareUrlsIn(value) {
 function labelFor(storage, index) {
   return { quark: '夸克', uc: 'UC', xunlei: '迅雷', baidu: '百度' }[storage] || `线路 ${index}`;
 }
+function nextPageUrl(doc, finalUrl, items) {
+  const nextAnchor = [...doc.querySelectorAll('a[href]')].find((a) =>
+    a.rel === 'next' || a.classList.contains('next') || /^下一页|^下页|^›$|^>$/.test(txt(a))
+  );
+  if (nextAnchor) return abs(nextAnchor.getAttribute('href'), finalUrl);
+  if (items.length < 16) return '';
+  try {
+    const u = new URL(finalUrl);
+    const pageMatch = u.pathname.match(/^(.*\/)page\/(\d+)\/?$/);
+    if (pageMatch) u.pathname = `${pageMatch[1]}page/${Number(pageMatch[2]) + 1}/`;
+    else u.pathname = `${u.pathname.replace(/\/+$/, '')}/page/2/`;
+    return u.href;
+  } catch (_) { return ''; }
+}
 async function listing(url, title) {
   const { doc, url: finalUrl } = await browse(url);
   const items = parseCards(doc, finalUrl);
@@ -98,18 +151,20 @@ async function listing(url, title) {
     sections: [{ title, items }],
     categories: CATEGORIES.map(([path, name]) => ({ name, url: abs('/' + path, finalUrl) })),
     searchAction: abs('/', finalUrl),
+    next: nextPageUrl(doc, finalUrl, items),
   };
 }
 export async function home() {
-  return listing(await baseUrl(), '最新收录');
+  return withBaseUrlFallback((base) => listing(base, '最新收录'));
 }
 export async function category({ url }) {
   return listing(url, '分类');
 }
 export async function search({ query }) {
-  const base = await baseUrl();
-  const sep = base.includes('?') ? '&' : '?';
-  return listing(`${base}${sep}keyword=${encodeURIComponent(query)}`, '搜索');
+  return withBaseUrlFallback((base) => {
+    const sep = base.includes('?') ? '&' : '?';
+    return listing(`${base}${sep}keyword=${encodeURIComponent(query)}`, '搜索');
+  });
 }
 export async function detail({ url }) {
   const { doc, url: finalUrl, html } = await browse(url);

@@ -2,12 +2,27 @@
   "id": "wogg",
   "type": "source",
   "name": "玩偶哥哥",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minHostVersion": "1",
   "main": "index.js",
   "homepage": "https://www.wogg.net/",
-  "permissions": { "network": ["wogg.net", "*.wogg.net"] },
+  "permissions": {
+    "network": [
+      "wogg.net",
+      "*.wogg.net",
+      "wogg.live",
+      "*.wogg.live",
+      "888484.xyz",
+      "*.888484.xyz",
+      "xxooo.cf",
+      "*.xxooo.cf"
+    ]
+  },
   "settings": [
-    { "key": "baseUrl", "label": "站点地址", "default": "https://www.wogg.net/" }
+    {
+      "key": "baseUrl",
+      "label": "站点地址",
+      "default": "https://www.wogg.net/"
+    }
   ]
 }

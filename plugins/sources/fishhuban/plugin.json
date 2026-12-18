@@ -2,7 +2,7 @@
   "id": "fishhuban",
   "type": "source",
   "name": "虎斑4K",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "minHostVersion": "1",
   "main": "index.js",
   "homepage": "http://xhban.xyz",
@@ -11,7 +11,9 @@
       "xhban.xyz",
       "*.xhban.xyz",
       "38.76.197.172",
-      "103.40.14.172"
+      "103.40.14.172",
+      "154.222.27.33",
+      "103.45.162.207"
     ]
   },
   "settings": [
