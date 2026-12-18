@@ -1,7 +1,11 @@
 const WEB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 12; SM-X800) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/101.0.4951.40 Safari/537.36';
 const NETDISK_UA = 'netdisk';
+const SHARE_API_UA = 'netdisk;P2SP;2.2.91.136;android-android;';
+const PLAY_UA = 'netdisk;1.4.2;22021211RC;android-android;12;JSbridge4.4.0;jointBridge;1.1.0;';
 const VIDEO_RE = /\.(mp4|mkv|ts|m3u8|mov|avi|flv|webm|m4v|rmvb|wmv|mpg|mpeg|m2ts|f4v)(?:[?#].*)?$/i;
 const SHARE_CACHE = new Map();
+const UID_CACHE = new Map();
 
 function pluginError(message, code) {
   const err = new Error(message);
@@ -81,6 +85,86 @@ async function storedCookie(required = false) {
 function authCookieValue(cookie) {
   return cookieValue(cookie, 'BDUSS');
 }
+function sha1Hex(text) {
+  const bytes = new TextEncoder().encode(String(text));
+  const bitLength = bytes.length * 8;
+  const paddedLength = (((bytes.length + 8) >> 6) + 1) << 6;
+  const msg = new Uint8Array(paddedLength);
+  msg.set(bytes);
+  msg[bytes.length] = 0x80;
+  const view = new DataView(msg.buffer);
+  view.setUint32(paddedLength - 8, Math.floor(bitLength / 0x100000000), false);
+  view.setUint32(paddedLength - 4, bitLength >>> 0, false);
+  let h0 = 0x67452301;
+  let h1 = 0xefcdab89;
+  let h2 = 0x98badcfe;
+  let h3 = 0x10325476;
+  let h4 = 0xc3d2e1f0;
+  const w = new Uint32Array(80);
+  const rotl = (x, n) => ((x << n) | (x >>> (32 - n))) >>> 0;
+  for (let offset = 0; offset < msg.length; offset += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(offset + i * 4, false);
+    for (let i = 16; i < 80; i++) w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+    let a = h0;
+    let b = h1;
+    let c = h2;
+    let d = h3;
+    let e = h4;
+    for (let i = 0; i < 80; i++) {
+      let f;
+      let k;
+      if (i < 20) {
+        f = (b & c) | (~b & d);
+        k = 0x5a827999;
+      } else if (i < 40) {
+        f = b ^ c ^ d;
+        k = 0x6ed9eba1;
+      } else if (i < 60) {
+        f = (b & c) | (b & d) | (c & d);
+        k = 0x8f1bbcdc;
+      } else {
+        f = b ^ c ^ d;
+        k = 0xca62c1d6;
+      }
+      const temp = (rotl(a, 5) + f + e + k + w[i]) >>> 0;
+      e = d;
+      d = c;
+      c = rotl(b, 30);
+      b = a;
+      a = temp;
+    }
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+  }
+  return [h0, h1, h2, h3, h4].map((x) => x.toString(16).padStart(8, '0')).join('');
+}
+function withoutCookies(cookie, names) {
+  const jar = parseCookieString(cookie);
+  for (const name of names) jar.delete(name);
+  return serializeCookieJar(jar);
+}
+function combineCookies(...cookies) {
+  const jar = new Map();
+  for (const cookie of cookies) {
+    for (const [name, value] of parseCookieString(cookie)) jar.set(name, value);
+  }
+  return serializeCookieJar(jar);
+}
+function decodeRandsk(value) {
+  const text = String(value || '');
+  if (!text.includes('%')) return text;
+  try {
+    return decodeURIComponent(text.replace(/\+/g, '%2B'));
+  } catch (_) {
+    return text;
+  }
+}
+function shortSurl(shorturl) {
+  return shorturl.startsWith('1') && shorturl.length > 1 ? shorturl.slice(1) : shorturl;
+}
 async function openShare(share, cookie) {
   let current = share.url;
   let jar = cookie || '';
@@ -97,6 +181,130 @@ async function openShare(share, cookie) {
     current = new URL(location, current).toString();
   }
   return { cookie: jar, response: finalResponse };
+}
+function shareBaseHeaders(referer) {
+  return {
+    'User-Agent': ANDROID_UA,
+    Accept: 'application/json, text/plain, */*',
+    'Content-Type': 'application/x-www-form-urlencoded',
+    Origin: 'https://pan.baidu.com',
+    Referer: referer || 'https://pan.baidu.com/',
+  };
+}
+async function verifyShare(share) {
+  const surl = shortSurl(share.shorturl);
+  let shareCookie = '';
+  async function attempt() {
+    const query = new URLSearchParams({
+      t: String(Date.now()),
+      surl,
+      channel: 'chunlei',
+      web: '1',
+      app_id: '250528',
+      bdstoken: '',
+    });
+    const headers = shareBaseHeaders(share.url);
+    if (shareCookie) headers.Cookie = shareCookie;
+    const response = await fetchJson(`https://pan.baidu.com/share/verify?${query}`, {
+      method: 'POST',
+      headers,
+      body: new URLSearchParams({ pwd: share.pwd || '' }).toString(),
+    });
+    shareCookie = mergeCookies(shareCookie, response.headers || {});
+    return String(response.json.randsk || '');
+  }
+  let randsk = await attempt();
+  if (!randsk) {
+    // 摸鱼 fallback: open the share page once to seed PANWEB/BDCLND cookies,
+    // then retry verify with that cookie jar.
+    const headers = shareBaseHeaders(share.url);
+    if (shareCookie) headers.Cookie = shareCookie;
+    const page = await fetchRaw(share.url, { headers, followRedirects: true });
+    shareCookie = mergeCookies(shareCookie, page.headers || {});
+    randsk = await attempt();
+  }
+  if (!randsk) throw pluginError('百度分享提取码校验失败', 'VERIFY_FAILED');
+  return { randsk: decodeRandsk(randsk), shareCookie };
+}
+function contextCookie(context, authCookie) {
+  const jar = parseCookieString(combineCookies(authCookie || '', context.shareCookie || ''));
+  if (context.randsk) jar.set('BDCLND', context.randsk);
+  return serializeCookieJar(jar);
+}
+function shareApiHeaders(share, context, authCookie) {
+  const headers = shareBaseHeaders(share.url);
+  const cookie = contextCookie(context, authCookie);
+  if (cookie) headers.Cookie = cookie;
+  return headers;
+}
+async function shareList(share, context, authCookie, { dir = '', page = 1, root = false } = {}) {
+  const params = new URLSearchParams({
+    page: String(page),
+    num: '9999',
+    desc: '0',
+    order: 'name',
+  });
+  if (root) {
+    params.set('shorturl', shortSurl(share.shorturl));
+    params.set('root', '1');
+  } else {
+    params.set('uk', context.uk);
+    params.set('shareid', context.shareid);
+    params.set('dir', dir);
+  }
+  const response = await fetchJson(`https://pan.baidu.com/share/list?${params}`, {
+    headers: shareApiHeaders(share, context, authCookie),
+  });
+  context.shareCookie = mergeCookies(context.shareCookie || '', response.headers || {});
+  const json = response.json || {};
+  if (json.errno !== 0 && json.errno != null) {
+    throw pluginError(json.errmsg || json.show_msg || `百度分享目录加载失败 (${json.errno})`, 'LIST_FAILED');
+  }
+  return json;
+}
+async function walkMoyuDir(share, context, authCookie, dir, pathPrefix, files, depth) {
+  if (depth > 5 || files.length >= 300) return;
+  for (let page = 1; page <= 12 && files.length < 300; page++) {
+    const data = await shareList(share, context, authCookie, {
+      dir,
+      page,
+      root: depth === 0 && !dir,
+    });
+    if (!context.shareid && data.shareid) context.shareid = String(data.shareid);
+    if (!context.uk && data.uk) context.uk = String(data.uk);
+    const list = Array.isArray(data.list) ? data.list : [];
+    if (!list.length) break;
+    for (const item of list) {
+      const name = String(item.server_filename || item.name || '');
+      const isDir = String(item.isdir ?? '') === '1';
+      if (!name) continue;
+      if (!context.shareid && item.shareid) context.shareid = String(item.shareid);
+      if (!context.uk && item.uk) context.uk = String(item.uk);
+      if (isDir) {
+        await walkMoyuDir(
+          share,
+          context,
+          authCookie,
+          item.path || `${dir}/${name}`,
+          `${pathPrefix}/${name}`,
+          files,
+          depth + 1,
+        );
+      } else if (VIDEO_RE.test(name)) {
+        files.push({
+          id: String(item.fs_id ?? item.fsid ?? ''),
+          name: `${pathPrefix}/${name}`.replace(/^\//, ''),
+          size: Number(item.size || 0) || 0,
+          mime: 'video/*',
+          path: item.path || '',
+          dlink: item.dlink || '',
+        });
+      }
+      if (files.length >= 300) break;
+    }
+    const hasMore = data.has_more === true || Number(data.has_more) === 1;
+    if (!hasMore || list.length < 9999) break;
+  }
 }
 async function wxlist(share, context, body) {
   const params = new URLSearchParams({ channel: 'weixin', version: '2.2.2', clienttype: '25', web: '1' });
@@ -164,32 +372,141 @@ async function shareContext(url) {
   const cached = SHARE_CACHE.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
   const auth = await storedCookie(false);
-  const opened = await openShare(share, auth);
-  const context = { share, cookie: opened.cookie, shareid: '', uk: '', seckey: '', files: [] };
-  const root = await wxlist(share, context, { pwd: share.pwd, root: '1', shorturl: share.shorturl });
-  context.shareid = String(root.shareid || '');
-  context.uk = String(root.uk || '');
-  context.seckey = String(root.seckey || '');
-  const first = Array.isArray(root.list) ? root.list[0] : null;
-  if (!first) throw pluginError('百度分享中没有文件', 'EMPTY');
-  if (String(first.isdir ?? '') === '1') {
-    await walkDir(share, context, first.path || '', false, '', context.files, 0);
-  } else {
-    const name = String(first.server_filename || '');
-    if (VIDEO_RE.test(name)) {
-      context.files.push({
-        id: String(first.fs_id ?? ''),
-        name,
-        size: Number(first.size || 0) || 0,
-        mime: 'video/*',
-        path: first.path || '',
-        dlink: first.dlink || '',
-      });
-    }
+
+  let primaryError = null;
+  try {
+    const verified = await verifyShare(share);
+    const context = {
+      share,
+      authCookie: auth,
+      shareCookie: verified.shareCookie,
+      randsk: verified.randsk,
+      cookie: verified.shareCookie,
+      shareid: '',
+      uk: '',
+      seckey: verified.randsk,
+      files: [],
+    };
+    await walkMoyuDir(share, context, auth, '', '', context.files, 0);
+    if (!context.files.length) throw pluginError('百度分享中没有可播放视频', 'EMPTY');
+    context.files.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }));
+    SHARE_CACHE.set(cacheKey, { value: context, expiresAt: Date.now() + 5 * 60 * 1000 });
+    return context;
+  } catch (error) {
+    primaryError = error;
   }
-  context.files.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }));
-  SHARE_CACHE.set(cacheKey, { value: context, expiresAt: Date.now() + 5 * 60 * 1000 });
-  return context;
+
+  // Keep the previously working wxlist path as a compatibility fallback. The
+  // primary path above intentionally mirrors 摸鱼's /share/verify + /share/list
+  // flow because that is what its playback URL signing expects.
+  try {
+    const opened = await openShare(share, auth);
+    const context = {
+      share,
+      authCookie: auth,
+      shareCookie: opened.cookie,
+      randsk: '',
+      cookie: opened.cookie,
+      shareid: '',
+      uk: '',
+      seckey: '',
+      files: [],
+    };
+    const root = await wxlist(share, context, { pwd: share.pwd, root: '1', shorturl: share.shorturl });
+    context.shareid = String(root.shareid || '');
+    context.uk = String(root.uk || '');
+    context.seckey = String(root.seckey || '');
+    const first = Array.isArray(root.list) ? root.list[0] : null;
+    if (!first) throw pluginError('百度分享中没有文件', 'EMPTY');
+    if (String(first.isdir ?? '') === '1') {
+      await walkDir(share, context, first.path || '', false, '', context.files, 0);
+    } else {
+      const name = String(first.server_filename || '');
+      if (VIDEO_RE.test(name)) {
+        context.files.push({
+          id: String(first.fs_id ?? ''),
+          name,
+          size: Number(first.size || 0) || 0,
+          mime: 'video/*',
+          path: first.path || '',
+          dlink: first.dlink || '',
+        });
+      }
+    }
+    if (!context.files.length) throw pluginError('百度分享中没有可播放视频', 'EMPTY');
+    context.files.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN', { numeric: true }));
+    SHARE_CACHE.set(cacheKey, { value: context, expiresAt: Date.now() + 5 * 60 * 1000 });
+    return context;
+  } catch (_) {
+    throw primaryError;
+  }
+}
+async function userUid(cookie) {
+  const bduss = authCookieValue(cookie);
+  if (!bduss) return '';
+  if (UID_CACHE.has(bduss)) return UID_CACHE.get(bduss);
+  const query = new URLSearchParams({
+    appname: 'baiduboxapp',
+    fields: '["uid"]',
+  });
+  const response = await fetchJson(`https://mbd.baidu.com/userx/v1/info/get?${query}`, {
+    headers: {
+      'User-Agent': ANDROID_UA,
+      Accept: 'application/json, text/plain, */*',
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Origin: 'https://pan.baidu.com',
+      Referer: 'https://pan.baidu.com/',
+      Cookie: cookie,
+    },
+  });
+  const uid = String(response.json?.data?.fields?.uid || '');
+  UID_CACHE.set(bduss, uid);
+  return uid;
+}
+function mobileShareApiHeaders(cookie) {
+  const stripped = withoutCookies(cookie, ['BDCLND', 'PANPSC']);
+  return {
+    'User-Agent': SHARE_API_UA,
+    'Content-Type': 'application/x-www-form-urlencoded',
+    'Accept-Language': 'zh-CN,zh;q=0.8',
+    Referer: 'https://pan.baidu.com',
+    Cookie: stripped,
+  };
+}
+async function mobileShareDownloadUrl(context, file, cookie) {
+  const bduss = authCookieValue(cookie);
+  const uid = await userUid(cookie);
+  if (!bduss || !uid || !context.shareid || !context.uk || !context.randsk) return '';
+  const time = String(Date.now());
+  const devuid = '3399BC2DBB6771F9F2D07651CC5454AE|VCGPAMPTX';
+  const version = '11.30.2';
+  const rand = sha1Hex(
+    sha1Hex(bduss) +
+      uid +
+      'ebrcUYiuxaZv2XGu7KIYKxUrqfnOfpDF' +
+      time +
+      devuid +
+      version +
+      'ae5821440fab5e1a61a025f014bd8972',
+  );
+  const params = new URLSearchParams({
+    shareid: String(context.shareid),
+    uk: String(context.uk),
+    fid: String(file.id),
+    sekey: String(context.randsk),
+    origin: 'dlna',
+    devuid,
+    clienttype: '1',
+    channel: 'android_12_aowu_bd-netdisk_1024266h',
+    version,
+    time,
+    rand,
+  });
+  const response = await fetchJson(`https://pan.baidu.com/share/list?${params}`, {
+    headers: mobileShareApiHeaders(cookie),
+  });
+  const item = Array.isArray(response.json.list) ? response.json.list[0] : null;
+  return item && item.dlink ? String(item.dlink) : '';
 }
 async function signConfig(share, context) {
   const query = new URLSearchParams({
@@ -246,11 +563,17 @@ export async function resolve({ url, fileId }) {
   if (!file) throw pluginError('分享中不存在该文件，请重新列出资源', 'EPISODE_STALE');
   const cookie = await storedCookie(true);
   if (!authCookieValue(cookie)) throw pluginError('百度网盘登录态无效，请重新扫码授权', 'AUTH_REQUIRED');
-  const directUrl = await shareDownloadUrl(context.share, context, file, cookie);
+  let directUrl = '';
+  try {
+    // 摸鱼 unlimited path: signed mobile /share/list lookup returns the raw
+    // pcs dlink for this fid. Fall back to the web sharedownload API when a
+    // share/account combination does not expose the mobile path.
+    directUrl = await mobileShareDownloadUrl(context, file, cookie);
+  } catch (_) {}
+  if (!directUrl) directUrl = await shareDownloadUrl(context.share, context, file, cookie);
   if (!directUrl) throw pluginError('百度下载地址解析失败', 'RESOLVE_FAILED');
   const headers = {
-    'User-Agent': NETDISK_UA,
-    Referer: 'https://pan.baidu.com/',
+    'User-Agent': PLAY_UA,
     Cookie: cookie,
   };
   return {

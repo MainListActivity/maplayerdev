@@ -10,8 +10,11 @@
     "network": [
       "pan.baidu.com",
       "passport.baidu.com",
+      "mbd.baidu.com",
+      "pcs.baidu.com",
       "d.pcs.baidu.com",
-      "*.pcs.baidu.com"
+      "*.pcs.baidu.com",
+      "*.baidupcs.com"
     ]
   }
 }
