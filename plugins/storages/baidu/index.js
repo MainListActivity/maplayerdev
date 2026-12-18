@@ -505,8 +505,13 @@ async function mobileShareDownloadUrl(context, file, cookie) {
   const response = await fetchJson(`https://pan.baidu.com/share/list?${params}`, {
     headers: mobileShareApiHeaders(cookie),
   });
+  if (Number(response.json.errno ?? 0) !== 0) {
+    const detail = response.json.errmsg || response.json.show_msg || `errno=${response.json.errno}`;
+    throw pluginError(`移动分享接口失败：${detail}`, 'MOBILE_RESOLVE_FAILED');
+  }
   const item = Array.isArray(response.json.list) ? response.json.list[0] : null;
-  return item && item.dlink ? String(item.dlink) : '';
+  if (!item?.dlink) throw pluginError('移动分享接口未返回下载地址', 'MOBILE_RESOLVE_EMPTY');
+  return String(item.dlink);
 }
 async function signConfig(share, context) {
   const query = new URLSearchParams({
@@ -568,14 +573,20 @@ export async function resolve({ url, fileId }) {
   const cookie = await storedCookie(true);
   if (!authCookieValue(cookie)) throw pluginError('百度网盘登录态无效，请重新扫码授权', 'AUTH_REQUIRED');
   let directUrl = '';
+  let mobileDetail = '';
   try {
     // 摸鱼 unlimited path: signed mobile /share/list lookup returns the raw
     // pcs dlink for this fid. Fall back to the web sharedownload API when a
     // share/account combination does not expose the mobile path.
     directUrl = await mobileShareDownloadUrl(context, file, cookie);
-  } catch (_) {}
+  } catch (error) {
+    mobileDetail = error instanceof Error ? error.message : String(error || '');
+  }
   if (!directUrl) directUrl = await shareDownloadUrl(context.share, context, file, cookie);
-  if (!directUrl) throw pluginError('百度下载地址解析失败', 'RESOLVE_FAILED');
+  if (!directUrl) {
+    const suffix = mobileDetail ? `（${mobileDetail}）` : '';
+    throw pluginError(`百度下载地址解析失败${suffix}`, 'RESOLVE_FAILED');
+  }
   const headers = {
     'User-Agent': PLAY_UA,
     Cookie: cookie,
