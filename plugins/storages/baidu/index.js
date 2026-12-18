@@ -675,11 +675,25 @@ export async function pollAuth({ state } = {}) {
     },
     followRedirects: false,
   });
+  const body = String(login.body || '');
+  const errNo = /"errInfo"\s*:\s*\{\s*"no"\s*:\s*"(\d+)"/.exec(body)?.[1] || '';
+  if (errNo && errNo !== '0') {
+    return { status: 'error', state, message: '百度登录票据已过期，请重新扫码' };
+  }
   const cookie = mergeCookies('', login.headers || {});
-  const bduss = cookieValue(cookie, 'BDUSS') || String(channel.v || '');
+  // qrbdusslogin's Set-Cookie BDUSS is a passport cookie and is not always
+  // accepted by pan.baidu.com. The netdisk credential is in the response
+  // body's session object; prefer it and extract the netdisk STOKEN too.
+  const sessionBduss = /"bduss"\s*:\s*"([^"]+)"/.exec(body)?.[1] || '';
+  const stokenListRaw = /"stokenList"\s*:\s*"([^"]*)"/.exec(body)?.[1] || '';
+  const stokenList = stokenListRaw.replace(/\\"/g, '"').replace(/\\u0026/g, '&');
+  const netdiskStoken = /netdisk#([0-9a-f]{64})/i.exec(stokenList)?.[1] || '';
+  const jar = parseCookieString(cookie);
+  const bduss = sessionBduss || cookieValue(cookie, 'BDUSS') || String(channel.v || '');
   if (!bduss) return { status: 'error', state, message: '百度登录票据兑换失败' };
-  const finalCookie = cookieValue(cookie, 'BDUSS') ? cookie : `BDUSS=${bduss}`;
-  await host.storage.set('cookie', finalCookie);
+  jar.set('BDUSS', bduss);
+  if (netdiskStoken) jar.set('STOKEN', netdiskStoken);
+  await host.storage.set('cookie', serializeCookieJar(jar));
   return { status: 'success', state, account: { name: '百度网盘用户' } };
 }
 export async function logoutAuth() {
