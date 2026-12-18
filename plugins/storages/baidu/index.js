@@ -270,7 +270,7 @@ async function walkMoyuDir(share, context, authCookie, dir, pathPrefix, files, d
       page,
       root: depth === 0 && !dir,
     });
-    if (!context.shareid && data.shareid) context.shareid = String(data.shareid);
+    if (!context.shareid && (data.share_id || data.shareid)) context.shareid = String(data.share_id || data.shareid);
     if (!context.uk && data.uk) context.uk = String(data.uk);
     const list = Array.isArray(data.list) ? data.list : [];
     if (!list.length) break;
@@ -278,7 +278,7 @@ async function walkMoyuDir(share, context, authCookie, dir, pathPrefix, files, d
       const name = String(item.server_filename || item.name || '');
       const isDir = String(item.isdir ?? '') === '1';
       if (!name) continue;
-      if (!context.shareid && item.shareid) context.shareid = String(item.shareid);
+      if (!context.shareid && (item.share_id || item.shareid)) context.shareid = String(item.share_id || item.shareid);
       if (!context.uk && item.uk) context.uk = String(item.uk);
       if (isDir) {
         await walkMoyuDir(
@@ -341,7 +341,7 @@ async function walkDir(share, context, dir, root, pathPrefix, files, depth) {
     });
     const list = Array.isArray(data.list) ? data.list : [];
     if (!list.length) break;
-    if (!context.shareid && data.shareid) context.shareid = String(data.shareid);
+    if (!context.shareid && (data.share_id || data.shareid)) context.shareid = String(data.share_id || data.shareid);
     if (!context.uk && data.uk) context.uk = String(data.uk);
     if (!context.seckey && data.seckey) context.seckey = String(data.seckey);
     for (const item of list) {
@@ -413,7 +413,7 @@ async function shareContext(url) {
       files: [],
     };
     const root = await wxlist(share, context, { pwd: share.pwd, root: '1', shorturl: share.shorturl });
-    context.shareid = String(root.shareid || '');
+    context.shareid = String(root.share_id || root.shareid || '');
     context.uk = String(root.uk || '');
     context.seckey = String(root.seckey || '');
     const first = Array.isArray(root.list) ? root.list[0] : null;
