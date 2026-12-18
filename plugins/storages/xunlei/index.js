@@ -48,7 +48,7 @@ const DEVICE_ID = '1bf91caf40093318e8040916eb7ad16a';
 const WEB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const APP_UA = 'ANDROID-com.xunlei.downloadprovider/8.31.0.9726 netWorkType/5G appid/40 deviceName/Xiaomi_M2004j7ac deviceModel/M2004J7AC OSVersion/12 protocolVersion/301 platformVersion/10 sdkVersion/512000 Oauth2Client/0.9 (Linux 4_14_186-perf-gddfs8vbb238b) (JAVA 0)';
 const CAPTCHA_SALTS = ['QG3/GhopO+5+T','1Sv94+ANND3lDmmw','q2eTxRva8b3B5d','m2','VIc5CZRBMU71ENfbOh0+RgWIuzLy','66M8Wpw6nkBEekOtL6e','N0rucK7S8W/vrRkfPto5urIJJS8dVY0S','oLAR7pdUVUAp9xcuHWzrU057aUhdCJrt','6lxcykBSsfI//GR9','r50cz+1I4gbU/fk8','tdwzrTc4SNFC4marNGTgf05flC85A','qvNVUDFjfsOMqvdi2gB8gCvtaJAIqxXs'];
-const VIDEO_RE = /\.(mp4|mkv|avi|mov|wmv|flv|rmvb|rm|3gp|ts|m2ts|webm|mpg|mpeg|m4v|iso)(\?|#|$)/i;
+const VIDEO_RE = /\.(mp4|mkv|avi|mov|wmv|flv|rmvb|rm|3gp|ts|m2ts|webm|mpg|mpeg|m4v|iso|zip|tar|tgz|gz)(\?|#|$)/i;
 
 function err(code, message) {
   const e = new Error(message);

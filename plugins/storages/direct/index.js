@@ -1,4 +1,4 @@
-const VIDEO_RE = /\.(mp4|m4v|mkv|mov|avi|flv|ts|m3u8|webm)(\?|#|$)/i;
+const VIDEO_RE = /\.(mp4|m4v|mkv|mov|avi|flv|ts|m3u8|webm|iso|zip|tar|tgz|gz)(\?|#|$)/i;
 
 function idFor(url) {
   return 'direct:' + encodeURIComponent(url);

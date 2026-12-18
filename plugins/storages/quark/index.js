@@ -6,7 +6,7 @@ const BASES = [
 const UC_PARAM = 'dndsfrpfbibdosvessbtbmnilauputogpintnwmtsvcppcprsnnnchmicckpua';
 const DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36';
 const QUARK_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) quark-cloud-drive/3.0.1 Chrome/100.0.4896.160 Electron/18.3.5.12-a038f7b798 Safari/537.36 Channel/pckk_other_ch';
-const VIDEO_RE = /\.(mp4|mkv|ts|m3u8|mov|avi|flv|webm|m4v|rmvb|wmv)(\?|#|$)/i;
+const VIDEO_RE = /\.(mp4|mkv|ts|m3u8|mov|avi|flv|webm|m4v|rmvb|wmv|iso|zip|tar|tgz|gz)(\?|#|$)/i;
 
 function buildUrl(base, path, params = {}) {
   const u = new URL(path, base);

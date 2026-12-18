@@ -3,7 +3,7 @@ const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 12; SM-X800) AppleWebKit/537.36 
 const NETDISK_UA = 'netdisk';
 const SHARE_API_UA = 'netdisk;P2SP;2.2.91.136;android-android;';
 const PLAY_UA = 'netdisk;1.4.2;22021211RC;android-android;12;JSbridge4.4.0;jointBridge;1.1.0;';
-const VIDEO_RE = /\.(mp4|mkv|ts|m3u8|mov|avi|flv|webm|m4v|rmvb|wmv|mpg|mpeg|m2ts|f4v)(?:[?#].*)?$/i;
+const VIDEO_RE = /\.(mp4|mkv|ts|m3u8|mov|avi|flv|webm|m4v|rmvb|wmv|mpg|mpeg|m2ts|f4v|iso|zip|tar|tgz|gz)(?:[?#].*)?$/i;
 const SHARE_CACHE = new Map();
 const UID_CACHE = new Map();
 

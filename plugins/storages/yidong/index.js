@@ -9,7 +9,7 @@
 //# sourceMappingURL=/sm/3131d4462b7a84550dfbf09ffaffb7ef2f5f38f5e3468086dd18612c88e8a368.map
 
 
-const VIDEO_RE = /\.(mp4|mkv|ts|m3u8|mov|avi|flv|webm|m4v|rmvb|wmv|mpg|mpeg|m2ts|f4v)(?:[?#].*)?$/i;
+const VIDEO_RE = /\.(mp4|mkv|ts|m3u8|mov|avi|flv|webm|m4v|rmvb|wmv|mpg|mpeg|m2ts|f4v|iso|zip|tar|tgz|gz)(?:[?#].*)?$/i;
 const SHARE_CACHE = new Map();
 const AES_KEY = new Uint8Array([...'PVGDwmcvfs1uV3d1'].map((ch) => ch.charCodeAt(0)));
 const SHARE_UA = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';

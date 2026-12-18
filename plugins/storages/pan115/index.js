@@ -1,5 +1,5 @@
 const WEB_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/111.0.0.0 Safari/537.36 115Browser/26.0.7.2';
-const VIDEO_RE = /\.(mp4|mkv|iso|avi|mov|wmv|flv|webm|m4v|rmvb|ts|m2ts|vob|f4v|mpg|mpeg|m3u8)(?:[?#].*)?$/i;
+const VIDEO_RE = /\.(mp4|mkv|iso|avi|mov|wmv|flv|webm|m4v|rmvb|ts|m2ts|vob|f4v|mpg|mpeg|m3u8|zip|tar|tgz|gz)(?:[?#].*)?$/i;
 const RSA_MODULUS = BigInt('0x8686980c0f5a24c4b9d43020cd2c22703ff3f450756529058b1cf88f09b8602136477198a6e2683149659bd122c33592fdb5ad47944ad1ea4d36c6b172aad6338c3bb6ac6227502d010993ac967d1aef00f0c8e038de2e4d3bc2ec368af2e9f10a6f1eda4f7262f136420c07c331b871bf139f74f3010e3c4fe57df3afb71683');
 const RSA_EXPONENT = 0x10001n;
 const RSA_BYTES = 128;
