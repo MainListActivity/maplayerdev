@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!--spa-version:1.4.0-->
+<!--spa-version:1.4.1-->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -557,11 +557,14 @@ async function loadCat(){
   if(CAT.loading)return;
   const gen=CAT.gen;CAT.loading=true;
   try{
-    const d=await api('/api/category',{name:CAT.name,page:String(CAT.page)});
+    const d=await api('/api/category',{name:CAT.name,page:String(CAT.page),hydrate:'1'});
     if(gen!==CAT.gen)return;
     const seen=new Set(CAT.shows.map(s=>s.id));
     CAT.shows.push(...(d.shows||[]).filter(s=>!seen.has(s.id)));
-    CAT.hasMore=!!d.hasMore;
+    // hasMore is only the already-materialized local shelf. remoteMore means
+    // at least one provider still has an unfinished category chain; explicit
+    // paging hydration above advances those chains on demand.
+    CAT.hasMore=!!d.hasMore||(!!d.remoteMore&&!(d.hydration&&d.hydration.fetchedPages===0&&(d.shows||[]).length===0));
     $('#app').innerHTML=staleBar(d.stale)+(CAT.shows.length?`<div class="grid" style="margin-top:8px">${CAT.shows.map(s=>card(s)).join('')}</div>`:(d.pending?'<div class="status">片源刷新中，该分类稍后有内容…</div>':'<div class="status">该分类暂无内容</div>'))+
       (CAT.shows.length?`<div class="more" id="catMore">${CAT.hasMore?'加载更多…':'— 到底了 —'}</div>`:'');
     bindCards($('#app'));
@@ -732,7 +735,7 @@ function renderLines(){
   if(!sites.length){b.innerHTML=`<h3>资源</h3><div class="status" style="padding:10px 14px;text-align:left">${S.refreshing?'正在从片源获取线路…':'该剧暂无可用网盘线路'}</div>`;return;}
   b.innerHTML=`<h3>资源<small>${sites.length} 个片源 · ${allLines(S.d).length} 条线路</small></h3>`+
     sites.map(s=>`${sites.length>1?`<div style="padding:0 14px 6px;font-size:12px;color:var(--dim)">${esc(s.name)}</div>`:''}
-      <div class="chips" style="margin-bottom:8px">${s.lines.map(l=>`<button class="chip${l.id===S.lineId?' on':''}" data-l="${l.id}" title="${esc(lineText(l))}">${esc(lineText(l))}${l.listed?`<small>${l.files}</small>`:''}</button>${l.shareUrl?`<a class="chip go" href="${esc(l.shareUrl)}" target="_blank" rel="noopener" title="${esc(l.shareUrl)}">↗</a>`:''}`).join('')}</div>`).join('');
+      <div class="chips" style="margin-bottom:8px;flex-wrap:wrap">${s.lines.map(l=>`<button class="chip${l.id===S.lineId?' on':''}" data-l="${l.id}" title="${esc(lineText(l))}">${esc(lineText(l))}${l.listed?`<small>${l.files}</small>`:''}</button>${l.shareUrl?`<a class="chip go" href="${esc(l.shareUrl)}" target="_blank" rel="noopener" title="${esc(l.shareUrl)}">↗</a>`:''}`).join('')}</div>`).join('');
   // Picking a line is the resource-layer trigger: only that share's file
   // list is fetched on demand, never the whole catalog.
   b.querySelectorAll('[data-l]').forEach(x=>{x.onclick=()=>{const id=+x.dataset.l;if(id!==S.lineId){S.lineErr=null;const line=allLines(S.d).find(l=>l.id===id);if(line&&!line.listed)listLine(id,true);else{S.lineId=id;renderLines();renderEps();renderPlayer();}}};});
@@ -928,6 +931,11 @@ async function play(user){
         .then(cd=>prepCloud(cd))
         .then(cd=>{
           if(gen!==S.playGen||(v&&!v.isConnected))return;
+          if(!cd.cloudUrls.length){
+            degraded=false;
+            toLocal(v,'云端格式无法直接解码');
+            return;
+          }
           toast('已切换云端转码播放',4000);
           attachCloud(v||startNative(cd.cloudUrl),cd);
         })
@@ -1162,6 +1170,17 @@ function measureOutput(v,ms){
 // upstream header sets they need. Registering each header set on the
 // server (POST /qcloud/h) hands back a short key — request URLs then
 // carry the key instead of cookies.
+function cloudVariantPlayable(v){
+  if(v.browserPlayable===false)return false;
+  const raw=String(v.url||'');
+  const path=raw.split('?')[0].toLowerCase();
+  const container=String(v.container||'').toLowerCase();
+  if(/^(mpeg.?ts|ts)$/.test(container))return false;
+  if(/[?&](mtp|media_type)=video_mp2t/.test(raw.toLowerCase()))return false;
+  if(v.isHls===true||/\.m3u8(\?|#|$)/i.test(raw))return true;
+  if(v.browserPlayable===true)return true;
+  return /\.(mp4|m4v|webm|mov)$/.test(path);
+}
 async function prepCloud(cd){
   const kids=await Promise.all((cd.headers||[]).map(b=>
     fetch('/qcloud/h',{method:'POST',headers:{'x-access-token':pin},body:b})
@@ -1169,8 +1188,9 @@ async function prepCloud(cd){
   cd.cloudUrls=(cd.variants||[]).map(v=>({
     resolution:v.resolution||'auto',
     isHls:v.isHls!==undefined?v.isHls:String(v.url||'').includes('.m3u8'),
+    browserPlayable:cloudVariantPlayable(v),
     url:`/qcloud?u=${encodeURIComponent(v.url)}&k=${kids[v.h]||''}&token=${pin}`,
-  }));
+  })).filter(v=>v.browserPlayable);
   cd.cloudUrl=cd.cloudUrls[0]?.url||'';
   if(cd.cloudUrls.length)cd.isHls=cd.cloudUrls[0].isHls;
   return cd;
