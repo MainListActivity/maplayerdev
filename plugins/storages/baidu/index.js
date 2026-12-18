@@ -513,7 +513,11 @@ async function signConfig(share, context) {
     fields: 'sign,timestamp', channel: 'chunlei', web: '1', app_id: '250528', clienttype: '0', surl: share.shorturl,
   });
   const response = await fetchJson(`https://pan.baidu.com/share/tplconfig?${query}`, {
-    headers: { 'User-Agent': NETDISK_UA, Referer: share.url, Cookie: context.cookie || '' },
+    headers: {
+      'User-Agent': NETDISK_UA,
+      Referer: share.url,
+      Cookie: contextCookie(context, context.authCookie || ''),
+    },
   });
   context.cookie = mergeCookies(context.cookie || '', response.headers || {});
   if (response.json.errno !== 0 || !response.json.data) return null;
@@ -542,7 +546,7 @@ async function shareDownloadUrl(share, context, file, cookie) {
       'User-Agent': NETDISK_UA,
       'Content-Type': 'application/x-www-form-urlencoded',
       Referer: share.url,
-      Cookie: context.cookie || cookie,
+      Cookie: contextCookie(context, cookie || context.authCookie || ''),
     },
     body,
   });
