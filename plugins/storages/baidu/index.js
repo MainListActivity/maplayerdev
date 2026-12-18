@@ -685,9 +685,7 @@ export async function pollAuth({ state } = {}) {
   // accepted by pan.baidu.com. The netdisk credential is in the response
   // body's session object; prefer it and extract the netdisk STOKEN too.
   const sessionBduss = /"bduss"\s*:\s*"([^"]+)"/.exec(body)?.[1] || '';
-  const stokenListRaw = /"stokenList"\s*:\s*"([^"]*)"/.exec(body)?.[1] || '';
-  const stokenList = stokenListRaw.replace(/\\"/g, '"').replace(/\\u0026/g, '&');
-  const netdiskStoken = /netdisk#([0-9a-f]{64})/i.exec(stokenList)?.[1] || '';
+  const netdiskStoken = /netdisk#([0-9a-f]{64})/i.exec(body)?.[1] || '';
   const jar = parseCookieString(cookie);
   const bduss = sessionBduss || cookieValue(cookie, 'BDUSS') || String(channel.v || '');
   if (!bduss) return { status: 'error', state, message: '百度登录票据兑换失败' };
